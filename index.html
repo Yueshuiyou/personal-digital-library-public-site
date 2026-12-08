@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#ffffff"><title>作品与感受 · 私人数字图书馆</title>
+  <link rel="stylesheet" href="./style.css"><link rel="stylesheet" href="./public-view.css?v=20261208-2">
+</head>
+<body class="visitor-body">
+  <main class="visitor-shell">
+    <header class="visitor-header">
+      <a class="visitor-brand" href="./"><span class="brand-mark">藏</span><span><b>作品与感受</b><small>PERSONAL STORIES</small></span></a>
+    </header>
+    <section class="visitor-hero">
+      <div class="visitor-intro"><div class="eyebrow">A PERSONAL ARCHIVE</div><h1>把作品留下，<br>也把感受留下。</h1><p>关于动画、电影与漫画的观看记录和私人感想。</p></div>
+      <div class="visitor-art" aria-hidden="true"><div class="visitor-orbit"></div><div class="visitor-book"></div><span>WATCH · FEEL · REMEMBER</span></div>
+    </section>
+    <nav class="visitor-categories" aria-label="公开作品分类">
+      <button class="visitor-filter active" data-type="all" aria-pressed="true">全部公开作品</button>
+      <button class="visitor-filter" data-type="anime" aria-pressed="false">动画</button>
+      <button class="visitor-filter" data-type="movie" aria-pressed="false">电影</button>
+      <button class="visitor-filter" data-type="manga" aria-pressed="false">漫画</button>
+    </nav>
+    <section class="visitor-section-head"><div><div class="eyebrow">SHARED COLLECTION</div><h2 id="visitorTitle">公开作品</h2><p id="visitorCount" aria-live="polite">正在载入……</p></div><label class="visitor-search"><span aria-hidden="true">⌕</span><input id="visitorSearch" type="search" aria-label="搜索公开作品" placeholder="搜索公开记录"></label></section>
+    <section id="visitorRecords" class="visitor-grid" aria-live="polite"><p class="visitor-empty">正在载入公开记录……</p></section>
+    <footer class="visitor-footer">PERSONAL DIGITAL LIBRARY <span>·</span> 只展示作者选择公开的内容</footer>
+  </main>
+  <dialog id="visitorDetail" class="visitor-detail" aria-labelledby="visitorDetailTitle" aria-describedby="visitorDetailSubtitle"><button type="button" id="visitorClose" class="close-btn" aria-label="关闭">×</button><div id="visitorDetailType" class="record-type"></div><h2 id="visitorDetailTitle"></h2><p id="visitorDetailSubtitle"></p><div id="visitorDetailMeta" class="visitor-detail-meta"></div><div id="visitorDetailContent" class="visitor-detail-content"></div><div id="visitorDetailLinks" class="visitor-detail-links"></div></dialog>
+  <script src="./public-view.js?v=20261208-2"></script>
+</body>
+</html>
+
