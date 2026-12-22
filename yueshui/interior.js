@@ -156,8 +156,6 @@ const [wallTone,shade]=themes[key],body=document.body
 body.classList.add('indoors');body.style.setProperty('--wall',wallTone)
 if(sessionStorage.getItem('walk-in')===key){
  sessionStorage.removeItem('walk-in')
- const door=document.createElement('div');door.className='doorway';door.setAttribute('aria-hidden','true')
- door.innerHTML='<div></div><div></div>';body.append(door);setTimeout(()=>door.remove(),1300)
 }
 const {sin,cos,PI}=Math,cv=document.createElement('canvas')
 cv.id='interior';body.prepend(cv)
