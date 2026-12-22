@@ -6,7 +6,7 @@ const day=r=>r.tags?.find(t=>/^日记日期=\d{4}-\d\d-\d\d$/.test(t))?.slice(5)
 const el=(tag,cls,text)=>{const e=document.createElement(tag);e.className=cls;if(text)e.textContent=text;return e}
 function entry(r,cls){
  const a=el('a',cls);a.href='./shelf.html?s='+section(r)+'&id='+encodeURIComponent(r.id);a.title=r.title
- if(r.image&&r.image.startsWith('data:image/')&&!['result','contents'].includes(cls)){const img=el('img','');img.src=r.image;img.alt='';a.append(img)}
+ if(r.image&&(r.image.startsWith('data:image/')||r.image.startsWith('/images/'))&&!['result','contents'].includes(cls)){const img=el('img','');img.src=r.image.startsWith('/images/')?'.'+r.image:r.image;img.alt='';a.append(img)}
  a.append(el('span','',r.title));return a
 }
 function furnish(room,writing=false){
@@ -79,7 +79,7 @@ async function workroom(mount,list,owner){
  if(!matches(r.title))continue
  if(folder?r.folderId!==folder:(!filter&&owner&&folders.some(f=>f.id===r.folderId)))continue
  const row=el('div','pcrow')
- const a=entry(r,'pcfile');a.querySelector('img')?.remove();a.querySelector('span').textContent=r.title+'.pdf';row.append(a)
+ const a=entry(r,'pcfile');a.querySelector('span').textContent=r.title;row.append(a)
  contents.append(row)
  }
  status.textContent=contents.childElementCount+' 个项目'
