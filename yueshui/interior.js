@@ -154,9 +154,7 @@ const themes={anime:['#a6dbca','#5a948e'],movie:['#f3b7b5','#ba626b'],manga:['#c
 if(!themes[key]||args.has('id')||args.has('new'))return
 const [wallTone,shade]=themes[key],body=document.body
 body.classList.add('indoors');body.style.setProperty('--wall',wallTone)
-if(sessionStorage.getItem('walk-in')===key){
- sessionStorage.removeItem('walk-in')
-}
+
 const {sin,cos,PI}=Math,cv=document.createElement('canvas')
 cv.id='interior';body.prepend(cv)
 const gl=cv.getContext('webgl',{antialias:true,alpha:true})

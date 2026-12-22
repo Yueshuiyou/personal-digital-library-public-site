@@ -367,15 +367,15 @@ let motion=null
 function enter(i){
  if(entering||i<0)return
  const route=routes[i]
- if(still){location.assign('./shelf.html?s='+route);return}
+ if(still){location.assign('./shelf.html?v=direct27&s='+route);return}
  sessionStorage.setItem('island-view',JSON.stringify({yaw,pitch,zoom,i}))
  motion={start:performance.now(),yaw,pitch,zoom}
  entering=true;tip.hidden=true;hot=0;drag=null
  focusX=i===4?0:(i%2?1.423:-1.423);focusY=i===4?5.17:i>1?3.23:1.25
  document.body.style.setProperty('--wall',tones[i])
  document.body.classList.remove('arrive')
- sessionStorage.setItem('walk-in',route);document.body.classList.add('entering')
- setTimeout(()=>location.assign('./shelf.html?s='+route),850)
+ document.body.classList.add('entering')
+ setTimeout(()=>location.assign('./shelf.html?v=direct27&s='+route),850)
 }
 document.querySelectorAll('.profile a').forEach(a=>a.addEventListener('click',e=>{
  if(e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return
