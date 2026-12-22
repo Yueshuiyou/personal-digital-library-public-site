@@ -9,7 +9,7 @@
 .icons:has(.pcfile){grid-template-columns:repeat(auto-fill,minmax(min(184px,100%),1fr));gap:16px}
 .icons .pcrow{min-width:0;padding:10px 6px}
 .icons .pcfile{display:block;overflow-wrap:anywhere}
-.icons .pcfile:has(img):before{display:none}
+.icons .pcfile:has(img):before,.icons .pcfile:has(img) span{display:none!important}
 .icons .pcfile img{display:block;width:100%;max-width:210px;height:auto;max-height:210px;object-fit:contain;margin:0 auto 12px;filter:drop-shadow(0 3px 5px #4b617637)}
 .icons .pcfile:not(:has(img)):before{width:84px;height:108px;background:repeating-linear-gradient(white 0 14px,#bcd3df 14px 16px)}
 @media(max-width:540px){.icons:has(.pcfile){grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;padding:10px}}
