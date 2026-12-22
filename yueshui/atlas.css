@@ -1,0 +1,56 @@
+:root{--ink:#232528;--line:#32363a30}
+body.home,body:has(.grid){background:#d8dbdd;color:var(--ink);margin:0;min-height:100svh;font:700 15px KaiTi,STKaiti,serif;isolation:isolate}
+body.home:before,body:has(.grid):before{content:'';position:fixed;inset:0;z-index:-2;background:radial-gradient(ellipse at 35% 40%,#f7f7f6 0%,transparent 55%),linear-gradient(134deg,#bfc3c7,#ededec 58%,#bcc1c5)}
+#air{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:-1}
+.home{display:flex;align-items:center}
+.home a{color:inherit;text-decoration:none}
+#model{position:absolute;width:70%;height:100svh;top:0;left:0;touch-action:pan-y;cursor:grab}
+.home .profile{margin:0 7vw 0 auto;width:22vw;max-width:280px;min-width:200px;padding:64px 0}
+.home .profile img{box-shadow:0 10px 24px #20262a24}
+.home .profile p{color:#45484a}
+.home .profile a{display:flex;align-items:center;gap:18px;border-top:1px solid var(--line);width:100%;box-sizing:border-box;padding:13px 0;transition:.25s}
+.home .profile a:before{content:attr(data-no);font:italic 13px Georgia;color:#606568}
+.home .profile a:after{content:'↗';margin-left:auto;font:13px Arial}
+.home .profile a.active,.home .profile a:hover{padding-inline:12px;background:#24272a;color:white;text-decoration:none;transform:none}
+.home .profile a.active:before{color:white}
+.owner{position:absolute;right:5%;top:24px;font-size:13px;z-index:3}
+.owner:hover{text-decoration:underline}
+body:has(.grid) main{animation:appear .6s ease-out}
+body:has(.grid) .grid{background:linear-gradient(90deg,#ffffff14,#ffffff55,#ffffff12);box-shadow:8px 12px 30px #20252a0c}
+body:has(.grid) .tier{background:linear-gradient(0deg,#15171a0d,transparent 15%);box-shadow:0 5px 6px #16181b0a}
+body:has(.grid) h2{border-color:var(--line)}
+@keyframes appear{from{opacity:0;transform:translateY(10px)}}
+@media(max-width:740px){
+body.home{display:block}
+#model{position:relative;display:block;width:100%;height:52svh;min-height:330px;margin-top:30px}
+.home .profile{width:82%;margin:0 auto;padding:8px 0 25px;max-width:430px}
+.home .profile img{width:78px;height:78px}
+.home .profile p{min-height:85px}
+.home .profile a{padding:9px 0}
+.owner{top:14px}
+}
+@media(prefers-reduced-motion:reduce){body:has(.grid) main{animation:none}}
+body.home,body:has(.grid){--line:#c0e2ff38;color:#eff8ff;background:#041433}
+body.home:before,body:has(.grid):before{background:radial-gradient(ellipse at 31% 54%,#1966a0 0%,#0b386a 32%,#061e47 57%,#020b24 100%)}
+.home .profile p,.home .profile a:before,body:has(.grid) h2 .new{color:#c5dfff}
+.home .profile a:hover{background:#d5efff19;color:#fff}
+.home .profile img{box-shadow:0 0 38px #6abfff3d}
+body:has(.grid) .grid{background:#78bfff12;border-color:#071129}
+body:has(.grid) .tier{background:linear-gradient(0deg,#00112d55,transparent 36%)}
+body:has(.grid) .cover{color:#111}
+#model{touch-action:none}
+#room{position:fixed;pointer-events:none;z-index:6;color:#fff;background:#061736e8;border:1px solid #cfeaff66;padding:7px 13px;transform:translate(-50%,-135%);white-space:nowrap}
+@media(max-width:740px){body.home:before{background:radial-gradient(ellipse at 50% 25%,#175990,#061d46 48%,#030e27)}}
+.home .profile,.home .profile a{color:#f5fbff}.home .profile a:hover,.home .profile a:focus-visible{color:#ffda96;background:#ffffff12}body:has(.grid) header,body:has(.grid) h2{color:#f5fbff}
+body.home.entering{transition:opacity .29s .26s;opacity:0;pointer-events:none}
+#interior{position:fixed;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none}
+body:has(.grid) header,body:has(.grid) h2{text-shadow:0 1px 6px black,0 0 12px #000}
+body:has(.grid) h2,body:has(.grid) .grid{width:min(800px,68%)}
+body:has(.grid) .grid{background:linear-gradient(95deg,#120e0ccc,#3a2920cc,#171210e8);box-shadow:0 16px 45px #0009,inset 0 0 48px #0006;border-color:#120f0e}
+body:has(.grid) .tier{background:linear-gradient(180deg,#09070766,transparent 18%,#ffcc8210 92%,#0003);border-color:#161210}
+body:has(.grid) .tier:after{filter:drop-shadow(0 1px 1px #f2d6b94d)}
+body:has(.grid) h2 .new{color:white}
+@media(max-width:740px){body:has(.grid) h2,body:has(.grid) .grid{width:86%}}
+body:has(.grid) .grid{background:transparent;box-shadow:none}
+body:has(.grid) .tier{background:linear-gradient(0deg,#0002,transparent 16%)}
+@media(min-width:741px){#model{mask-image:linear-gradient(to right,transparent,#000 4%,#000 93%,transparent)}}

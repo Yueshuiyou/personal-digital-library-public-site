@@ -1,0 +1,47 @@
+body,header,header button,h2,h2 .new,.cover strong,.cover span,article,.profile,.profile p,.profile a{font-family:KaiTi,STKaiti,"楷体",serif;font-weight:700}
+header,header button,h2 .new,.profile p{font-size:13px;letter-spacing:0}
+.profile a,article{font-size:15px}
+article{line-height:2}
+body:has(.grid){background:linear-gradient(115deg,#fafafa,#e2e2e1);min-height:100vh}
+h2,.grid{width:min(88%,510px);margin:24px auto}
+h2{font-size:23px;padding-bottom:14px;border-color:#aaa}
+h2 .new{background:none;color:#222;padding:5px}
+.grid{display:block;padding:0 0 14px;border-inline:5px ridge #fff;box-shadow:5px 6px 8px #0001}
+.tier{display:grid;grid-template-columns:repeat(3,1fr);padding:5% 3% 1%;gap:3%;position:relative;align-items:end}
+.tier:before,.tier:after{content:'';position:absolute;left:-1.5%;right:-1.5%;bottom:0;border:2px solid white;border-radius:4px;pointer-events:none;filter:drop-shadow(1px 2px 1px #0005);z-index:2}
+.tier:before{bottom:39%;border:0;height:4px;background:linear-gradient(white,#fff,#bbb)}
+.tier:after{height:10%;background:repeating-linear-gradient(60deg,transparent 0 6px,#fff 6px 7px),repeating-linear-gradient(-60deg,transparent 0 6px,#fff 6px 7px)}
+.tier .cover{position:relative;aspect-ratio: .71;min-width:0;padding:0;box-shadow:2px 5px 8px #0003,-2px 0 #ccc;overflow:hidden;transition:transform .28s}
+.cover:after{content:'';position:absolute;inset:0;background:linear-gradient(95deg,#0002,transparent 4%,#fff3 5%,transparent 20%);pointer-events:none}
+.tier .cover:hover,.tier .cover:focus-visible{transform:translateY(-9%) rotate(-1deg);z-index:3}
+.tier .cover img,.tier .art{width:100%;height:100%;margin:0;position:absolute;inset:0;font-size:clamp(25px,5vw,56px)}
+.tier .cover strong{display:none}
+.tier .cover span{position:absolute;left:0;right:0;top:0;padding:8% 6%;font-size:14px;background:#fffffff0;color:#222;max-height:38%;overflow:hidden}
+.tier .cover:has(img) span{top:auto;bottom:13%;font-size:12px;padding:3%}
+.tier .blank{display:grid;place-items:center;background:#ffffff80;box-shadow:inset 0 0 0 1px #ccc;font-size:14px}
+#snow{position:fixed;inset:0;width:100%;height:100%;background:linear-gradient(#aeb9c3,#f2f4f6 64%,#c7cfd6)}
+body:has(#snow){min-height:100svh;display:flex;align-items:center}
+.profile{position:relative;width:242px;margin:0 7vw 0 auto;padding:36px 0}
+.profile img{width:126px;height:126px;box-shadow:0 6px 25px #23304418}
+.profile p{color:#434950;margin:16px 0}
+.profile a{padding:8px 0;transition:transform .2s}
+.profile a:hover{transform:translateX(5px)}
+@media(max-width:740px){.profile{margin:33svh auto 0;padding:12px 0 28px;width:82%}.profile img{float:left;margin-right:17px;width:92px;height:92px}.profile p{min-height:96px;margin:0 0 12px}.profile a{clear:both}.tier .cover span{font-size:12px}}
+h2,.grid{width:min(90%,920px)}
+.grid{border:0;box-shadow:none}
+.tier{padding:26px 2% 6px;gap:0 2%;grid-template-columns:repeat(6,minmax(0,1fr))}
+.tier:before{display:none}
+.tier:after{left:0;right:0;height:7%;border-width:1px;opacity:.85;filter:drop-shadow(0 2px 2px #0003)}
+.tier .cover{box-shadow:1px 3px 6px #0002}
+@media(max-width:740px){.tier{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.grid{background:#191919;border:5px solid #111;box-shadow:0 12px 30px #0003;padding:0;margin-bottom:45px}
+.tier{background:linear-gradient(#060606,#272727 48%,#131313);border-bottom:6px solid #080808;box-shadow:inset 0 -2px #494949}
+.tier:after{height:9%;bottom:0;border:2px solid #0c0c0c;background:repeating-linear-gradient(60deg,transparent 0 6px,#151515 6px 7px),repeating-linear-gradient(-60deg,transparent 0 6px,#111 6px 7px);filter:drop-shadow(0 1px 1px #0006);opacity:1}
+.tier:empty:before{display:block;position:static;aspect-ratio:.71;height:auto;background:none;border:0;filter:none;visibility:hidden}
+body:has(.grid){background:#fff}
+.grid{background:transparent;border:0;border-inline:2px solid #191919;box-shadow:none}
+.tier{background:transparent;box-shadow:none;border-bottom:2px solid #161616}
+.tier:before,.tier:empty:before{display:block;position:absolute;inset:auto -4px 37%;height:2px;background:#161616;visibility:visible;filter:none;aspect-ratio:auto}
+.tier:empty:after,.tier:after{left:-3px;right:-3px;border:1px solid #181818;filter:none;background:repeating-linear-gradient(60deg,transparent 0 7px,#191919 7px 8px),repeating-linear-gradient(-60deg,transparent 0 7px,#191919 7px 8px)}
+.tier:empty{aspect-ratio:5.5}
+@media(max-width:740px){.tier:empty{aspect-ratio:2.45}}
