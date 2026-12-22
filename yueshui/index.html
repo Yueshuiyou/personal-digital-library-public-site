@@ -2,7 +2,38 @@
 .profile img{display:block;width:150px;height:150px;object-fit:cover;object-position:center 10%}
 .profile p{margin:22px 0 26px;color:#666;font-size:14px;line-height:2}
 .profile a{display:block;width:fit-content;padding:10px 0;letter-spacing:1px}
-.profile a:hover,.profile a:focus-visible{text-decoration:underline;text-underline-offset:5px}</style><link rel="stylesheet" href="./studio.css"><link rel="stylesheet" href="./atlas.css?v=lodge"><body class="home"><canvas id="model" aria-label="拖动旋转房子，点击房间进入分区"></canvas><script defer src="./house.js?v=direct27"></script><main class="profile"><img src="./portrait.jpg" alt="头像"><p>喜欢动画、电影和漫画。<br>在这里记录喜欢的镜头，偶尔写写日常。</p><a href="./shelf.html?v=direct27&s=anime">动画演出</a><a href="./shelf.html?v=direct27&s=movie">电影</a><a href="./shelf.html?v=direct27&s=manga">漫画</a><a href="./shelf.html?v=direct27&s=archive">作画</a><a href="./shelf.html?v=direct27&s=reading">个人随笔</a></main><link rel="stylesheet" href="./rooms.css?v=direct27"><script src="./rooms.js?v=home9"></script></html>
+.profile a:hover,.profile a:focus-visible{text-decoration:underline;text-underline-offset:5px}</style><link rel="stylesheet" href="./studio.css"><link rel="stylesheet" href="./atlas.css?v=lodge"><body class="home"><canvas id="model" aria-label="拖动旋转房子，点击房间进入分区"></canvas><script defer src="./house.js?v=direct27"></script><main class="profile"><img src="./portrait.jpg" alt="头像"><p>喜欢动画、电影和漫画。<br>在这里记录喜欢的镜头，偶尔写写日常。</p><a href="./shelf.html?v=direct27&s=anime">动画演出</a><a href="./shelf.html?v=direct27&s=movie">电影</a><a href="./shelf.html?v=direct27&s=manga">漫画</a><a href="./shelf.html?v=direct27&s=archive">作画</a><a href="./shelf.html?v=direct27&s=reading">个人随笔</a></main><link rel="stylesheet" href="./rooms.css?v=direct27"><script src="./rooms.js?v=home9"></script><style>
+.home .profile .latest{margin:18px 0 0;border-top:1px solid #ffffff40;max-height:32vh;overflow:auto;scrollbar-width:thin}
+.home .profile .latest a{display:flex;align-items:center;gap:12px;padding:14px 0;font-size:15px;line-height:1.5;letter-spacing:0}
+.home .profile .latest a:before,.home .profile .latest a:after{display:none}
+.home .profile .latest img{width:70px;height:50px;object-fit:cover;box-shadow:none;flex:none}
+.latest small{display:block;color:#cadbf0;font:12px/1.9 Georgia,serif}
+.latest span{overflow-wrap:anywhere}
+</style>
+<script>
+async function recent(){
+ const shelf=document.querySelector('.profile')
+ const list=await (await fetch('../public-records.json',{cache:'no-store'})).json()
+ let nav=document.createElement('nav');nav.className='latest';nav.ariaLabel='最新文章'
+ for(const r of list.filter(r=>r.visibility!=='private').sort((a,b)=>(b.completedAt||b.updatedAt).localeCompare(a.completedAt||a.updatedAt))){
+  const a=document.createElement('a'),name=document.createElement('span'),time=document.createElement('small')
+  const key=['diary','article'].includes(r.type)?'reading':r.type
+  a.href='./shelf.html?s='+encodeURIComponent(key)+'&id='+encodeURIComponent(r.id)
+  a.addEventListener('click',e=>e.stopImmediatePropagation(),true)
+  if(r.image){const img=new Image();img.src=r.image.startsWith('/images/')?'.'+r.image:r.image;img.alt='';a.append(img)}
+  name.textContent=r.title
+  time.textContent=new Date(r.completedAt||r.updatedAt).toLocaleString('zh-CN',{year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false,timeZone:'Asia/Shanghai'})
+  name.append(time);a.append(name);nav.append(a)
+ }
+ if(!nav.childElementCount)nav.hidden=true
+ const prev=shelf.querySelector('.latest')
+ if(prev)prev.replaceWith(nav);else shelf.append(nav)
+}
+recent().catch(()=>{})
+addEventListener('pageshow',e=>{if(e.persisted)recent().catch(()=>{})})
+addEventListener('focus',()=>recent().catch(()=>{}))
+</script>
+</html>
 
 
 
