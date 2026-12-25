@@ -13,10 +13,18 @@ async function init(){
  const a=document.createElement('article');grid.replaceWith(a);if(!record){a.textContent='未找到文章';return}
 document.title=record.title+' · Yueshui';document.body.style.background='#eceef0';a.style.cssText='max-width:794px;padding:clamp(24px,7vw,90px);margin:12px auto 48px;white-space:pre-wrap;background:white;color:#222;line-height:1.9;overflow-wrap:anywhere'
 const heading=document.createElement('h1');heading.style.cssText='font-size:20px;margin:0 0 24px';heading.textContent=record.title;a.append(heading)
+function appendText(text){
+ let cursor=0
+ for(const m of text.matchAll(/https:\/\/www\.sakugabooru\.com\/post\/show\/\d+/g)){
+  const anchor=document.createElement('a');anchor.href=m[0];anchor.textContent=m[0];anchor.style.textDecoration='underline';anchor.target='_blank';anchor.rel='noopener noreferrer'
+  a.append(text.slice(cursor,m.index),anchor);cursor=m.index+m[0].length
+ }
+ a.append(text.slice(cursor))
+}
 const body=record.content||'';let at=0
 for(const match of body.matchAll(/!\[图片\]\((\/images\/[A-Za-z0-9._-]+)\)/g)){
-const img=new Image();img.src=record.illustrations?.[match[1]]||'.'+match[1];img.alt='正文图片';img.style.cssText='max-width:100%;height:auto;vertical-align:middle';a.append(body.slice(at,match.index),img);at=match.index+match[0].length}
-a.append(body.slice(at));return
+const img=new Image();img.src=record.illustrations?.[match[1]]||'.'+match[1];img.alt='正文图片';img.style.cssText='max-width:100%;height:auto;vertical-align:middle';appendText(body.slice(at,match.index));a.append(img);at=match.index+match[0].length}
+appendText(body.slice(at));return
  }
  if(key!=='manga')return libraryRoom.render(key,list,false,grid)
  document.body.dataset.room='manga'
