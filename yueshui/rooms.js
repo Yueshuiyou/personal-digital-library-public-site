@@ -34,6 +34,184 @@ function furnish(room,writing=false){
  document.body.append(pane)
 }
 
+function startMonitor(room, power, open) {
+ const reduced = matchMedia('(prefers-reduced-motion: reduce)')
+ const badge = el('i', 'boot-symbol')
+ badge.setAttribute('aria-hidden','true')
+ power.append(badge)
+ power.setAttribute('aria-label','开机，打开电脑文件')
+ room.classList.add('sleeping')
+ let timer
+ function ready() {
+  clearTimeout(timer)
+  room.classList.remove('sleeping','booting')
+  power.setAttribute('aria-label','打开电脑文件')
+  open()
+ }
+ power.onclick = () => {
+  if (room.classList.contains('booting')) return
+  if (reduced.matches || !room.classList.contains('sleeping')) return ready()
+  room.classList.add('booting')
+  timer = setTimeout(ready, 1580)
+ }
+ addEventListener('keydown', event => {
+  if (event.key === 'Escape' && room.classList.contains('booting')) {
+   clearTimeout(timer)
+   room.classList.remove('booting')
+  }
+ })
+ if (new URLSearchParams(location.search).has('desktop')) ready()
+}
+// Two independent cloth meshes. Top carriers slide first, the bottom hem follows.
+function fabric(button){
+ const sheet=el('canvas','velvet-3d')
+ const g=sheet.getContext('webgl',{alpha:true,antialias:true})
+ if(!g)return ()=>{}
+ try {
+  const program=g.createProgram()
+  function shader(kind,src){
+   const sh=g.createShader(kind);g.shaderSource(sh,src);g.compileShader(sh)
+   if(!g.getShaderParameter(sh,g.COMPILE_STATUS))throw Error(g.getShaderInfoLog(sh))
+   g.attachShader(program,sh)
+  }
+  shader(g.VERTEX_SHADER,`
+   attribute vec3 param;
+   uniform float phase;
+   varying vec3 normal;
+   varying vec2 uv;
+   varying vec3 position;
+   vec3 fabricAt(vec3 v){
+    float s=v.x,t=v.y;
+    float pull=smoothstep(.17*t,.82+.18*t,phase);
+    float lag=sin(3.14159*pull);
+    float r=s*(1.023-1.072*pull);
+    float x=1.007-r+lag*t*(.045*sin(7.*t-5.*phase)+.045*pull);
+    float phi=50.265*s+.69*sin(12.57*s+1.5*t)+.53*cos(t*3.8+s*5.)+.57*t*sin(9.*t+6.*s-15.*phase)*lag;
+    float fold=sin(phi)+.14*sin(phi*2.)+.2*sin(phi*.5+t);
+    float y=1.09-2.04*t+.021*t*t*fold+.12*lag*s*t;
+    float z=.05*fold*(.9+.1*t)*(1.-.74*pull)+.07*lag*t*sin(4.*t-8.*phase+s*6.)-.026*cos(4.75*s);
+    return vec3(v.z*x,y,z);
+   }
+   void main(){
+    uv=param.xy;
+    position=fabricAt(param);
+    vec3 a=fabricAt(param+vec3(.0008,0.,0.))-position;
+    vec3 b=fabricAt(param+vec3(0.,.0008,0.))-position;
+    normal=normalize(cross(a,b))*param.z;
+    gl_Position=vec4(position.xy,-position.z,1.);
+   }`)
+  shader(g.FRAGMENT_SHADER,`
+   precision highp float;
+   varying vec3 normal;
+   varying vec2 uv;
+   varying vec3 position;
+   void main(){
+    vec3 n=normalize(normal);
+    vec3 light=normalize(vec3(-.28,.65,.75));
+    float exposure=clamp(dot(n,light),0.,1.);
+    float highlight=pow(max(0.,dot(n,normalize(vec3(-.16,.25,.97)))),9.);
+    float spots=exp(-3.3*length(vec2(abs(position.x)-.61,position.y-.74)));
+    float cavity=clamp(.78+position.z*4.,.41,1.);
+    float grain=fract(sin(dot(floor(gl_FragCoord.xy),vec2(96.735,46.257)))*3648.);
+    vec3 base=vec3(.83,.114,.217);
+    if(abs(uv.y-.922)<.006||abs(uv.y-.939)<.0025||uv.x>.993) base=vec3(1.,.751,.366);
+    vec3 c=base*(.3+.72*exposure+.51*spots)*cavity;
+    c+=vec3(.21,.117,.086)*highlight+.033*grain+.13*vec3(.95,.46,.25)*spots;
+    c*=1.-.44*smoothstep(.74,1.,position.y);
+    gl_FragColor=vec4(c,1.);
+   }`)
+  g.linkProgram(program)
+  if(!g.getProgramParameter(program,g.LINK_STATUS))throw Error(g.getProgramInfoLog(program))
+  g.useProgram(program)
+  const vertices=[],indices=[],nx=156,ny=28
+  for(const side of [-1,1])for(let y=0;y<=ny;y++)for(let x=0;x<=nx;x++){
+   const a=vertices.length/3,b=a+nx+1
+   vertices.push(x/nx,y/ny,side)
+   if(x<nx&&y<ny)indices.push(a,b,b+1,b+1,a+1,a)
+  }
+  g.bindBuffer(g.ARRAY_BUFFER,g.createBuffer());g.bufferData(g.ARRAY_BUFFER,new Float32Array(vertices),g.STATIC_DRAW)
+  g.bindBuffer(g.ELEMENT_ARRAY_BUFFER,g.createBuffer());g.bufferData(g.ELEMENT_ARRAY_BUFFER,new Uint16Array(indices),g.STATIC_DRAW)
+  const attribute=g.getAttribLocation(program,'param'),phase=g.getUniformLocation(program,'phase')
+  g.enableVertexAttribArray(attribute);g.vertexAttribPointer(attribute,3,g.FLOAT,false,0,0)
+  g.enable(g.DEPTH_TEST)
+  let frame=0,value=0
+  function draw(){
+   const w=Math.min(2048,Math.max(64,Math.round(button.clientWidth*Math.min(2,devicePixelRatio))))
+   const h=Math.max(32,Math.round(w*.54))
+   if(sheet.width!==w||sheet.height!==h){sheet.width=w;sheet.height=h}
+   g.viewport(0,0,w,h);g.clear(g.COLOR_BUFFER_BIT|g.DEPTH_BUFFER_BIT)
+   g.uniform1f(phase,value);g.drawElements(g.TRIANGLES,indices.length,g.UNSIGNED_SHORT,0)
+  }
+  button.append(sheet)
+  sheet.addEventListener('webglcontextlost',()=>{cancelAnimationFrame(frame);sheet.remove()})
+  new ResizeObserver(draw).observe(button)
+  return (on,instant)=>{
+   cancelAnimationFrame(frame)
+   const start=performance.now(),from=value,goal=on?1:0
+   function step(t){
+    const p=instant?1:Math.min(1,Math.max(0,(t-start)/(on?1490:970)))
+    value=from+(goal-from)*p;draw()
+    if(p<1)frame=requestAnimationFrame(step)
+   }
+   step(start)
+  }
+ } catch(error){console.warn('使用简化帷幕',error.message);sheet.remove();return ()=>{}}
+}
+function cinema(mount, fill) {
+ const screen = el('div','projection')
+ const curtain = el('button','curtain')
+ curtain.type = 'button'
+ curtain.setAttribute('aria-label','拉开帷幕，开始放映')
+ const files = el('div','files')
+ fill(files,'film')
+ if (!files.childElementCount) {
+  const end = el('div','silent-frame')
+  end.setAttribute('role','img')
+  end.setAttribute('aria-label','空放映幕')
+  files.append(end)
+ }
+ for (const side of ['left','right']) {
+  const panel = el('span','velvet '+side)
+  for (let j=0;j<9;j++) {
+   const fold=el('i','pleat')
+   fold.style.setProperty('--shift', Math.cos(j*2.7)*1.7+'%')
+   panel.append(fold)
+  }
+  curtain.append(panel)
+ }
+ const beam = el('div','projector-light')
+ const close = el('button','end-show','×')
+ close.setAttribute('aria-label','合上帷幕')
+ screen.append(files,beam,curtain,close)
+ mount.append(screen)
+ const pull=fabric(curtain)
+ let timer
+ function toggle(on, instant=false) {
+  clearTimeout(timer)
+  const immediate = instant || matchMedia('(prefers-reduced-motion: reduce)').matches
+  pull(on,immediate)
+  screen.classList.toggle('instant',immediate)
+  screen.classList.toggle('screen-on',on)
+  document.body.classList.toggle('showing',on)
+  files.inert = true
+  close.hidden = !on
+  curtain.disabled = on
+  if (on) {
+   timer=setTimeout(()=>{
+    files.inert=false
+    if(!instant) (files.querySelector('a')||close).focus({preventScroll:true})
+   },immediate?0:1650)
+  } else if(!instant) curtain.focus({preventScroll:true})
+  history.replaceState(null,'',on?'?s=movie&show=1':'?s=movie')
+ }
+ curtain.onclick=()=>toggle(true)
+ close.onclick=()=>toggle(false)
+ addEventListener('keydown', e=>{
+  if(e.key==='Escape' && !close.hidden)toggle(false)
+ })
+ toggle(new URLSearchParams(location.search).has('show'),true)
+}
+
 async function workroom(mount,list,owner){
  const room=el('div','workstation')
  room.innerHTML='<div class="pinboard"><i></i><i></i><i></i></div><div class="table"><div class="legs"></div><div class="top"></div><div class="stationery"><i></i></div><div class="deskbooks"></div><div class="deskstand"></div><div class="monitor"><button class="power" aria-label="打开电脑文件"></button><div class="filewindow" hidden></div></div><div class="mouse"></div><div class="tasklamp"></div></div>'
@@ -42,19 +220,29 @@ async function workroom(mount,list,owner){
  const params=new URLSearchParams(location.search)
  let folders=[],folder=params.get('folder')||'',filter=''
  const home='./shelf.html?s=anime'
- function collapse(){
+ const display=room.querySelector('.monitor')
+function reframe(begin){
+ if(!display.animate||matchMedia('(prefers-reduced-motion:reduce)').matches||!begin.width)return
+ const end=display.getBoundingClientRect()
+ if(!end.width||Math.abs(begin.width-end.width)<3)return
+ const x=begin.left-end.left,y=begin.top-end.top
+ display.animate([{transformOrigin:'0 0',transform:'translate('+x+'px,'+y+'px) scale('+begin.width/end.width+','+begin.height/end.height+')'},{transformOrigin:'0 0',transform:'none'}],{duration:590,easing:'cubic-bezier(.19,.78,.28,1)'})
+}
+function collapse(){
+ const from=display.getBoundingClientRect()
  room.classList.remove('zoomed');document.body.classList.remove('usingPC')
- win.hidden=true;power.hidden=false;history.replaceState(null,'',home)
+ win.hidden=true;power.hidden=false;reframe(from);history.replaceState(null,'',home)
  power.focus({preventScroll:true})
  }
  function open(){
+ const from=display.getBoundingClientRect()
  room.classList.add('zoomed');document.body.classList.add('usingPC')
- win.hidden=false;power.hidden=true;show()
+ win.hidden=false;power.hidden=true;show();reframe(from)
  }
  const clock=el('time','screen-time')
  const update=()=>clock.textContent=new Date().toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit',hour12:false})
  update();setInterval(update,15000);power.append(el('span','taskstrip'),clock)
- power.onclick=open
+
  addEventListener('keydown',e=>{if(e.key==='Escape'&&!win.hidden&&!win.querySelector('form'))collapse()})
  function show(){
  const current=folders.find(f=>f.id===folder)
@@ -87,7 +275,7 @@ async function workroom(mount,list,owner){
  search.oninput=()=>{filter=search.value;renderIcons()};renderIcons()
  }
 
- if(params.has('desktop'))open()
+ startMonitor(room,power,open)
 }
 window.libraryRoom={section,day,date,render}
 function render(key,list,owner,grid){
@@ -99,11 +287,7 @@ function render(key,list,owner,grid){
  records.forEach((r,i)=>{const a=entry(r,style);a.style.setProperty('--hue',String([18,144,213,348,36,182][i%6]));parent.append(a)})
  }
  if(key==='anime'){workroom(mount,list,owner);return}else if(key==='movie'){
- const screen=el('div','projection')
- screen.setAttribute('aria-label','电影幕布')
- const files=el('div','files');fill(files,'film')
- 
- screen.append(files);mount.append(screen)
+ cinema(mount,fill)
  }else if(key==='archive'){
  const frames=el('div','frames');fill(frames,'painting')
 
@@ -159,7 +343,7 @@ function results(){
  out.replaceChildren()
  for(const r of data){
  const label=sections[section(r)];if(!label)continue
- const full=[label,r.title,r.content,r.subtitle,day(r),...(r.tags||[])].join(' ').toLowerCase()
+ const full=[label,r.title,window.Article?.plain(r.content||'')||'',r.subtitle,day(r),...(r.tags||[])].join(' ').toLowerCase()
  if(!words.every(w=>full.includes(w)))continue
  const a=entry(r,'result');a.append(el('small','',label+'　'+day(r)));out.append(a)
  }

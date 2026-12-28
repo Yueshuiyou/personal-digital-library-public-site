@@ -165,7 +165,7 @@ function tri(a,b,c,color){
  let x=u[1]*v[2]-u[2]*v[1],y=u[2]*v[0]-u[0]*v[2],z=u[0]*v[1]-u[1]*v[0]
  const light=color===lamp?1:.71+.29*Math.abs((-.43*x+.86*y+.28*z)/(Math.hypot(x,y,z)||1))
  const col=color.map(n=>n*light/255)
- for(const p of [a,b,c])mesh.push(...p,...col,room,color===lamp?1:0)
+ for(const p of [a,b,c])mesh.push(...p,...(p.shade&&color!==lamp?color.map(n=>n*p.shade/255):col),room,color===lamp?1:0)
 }
 function quad(a,b,c,d,col){tri(a,b,c,col);tri(a,c,d,col)}
 function box(x,y,z,w,h,d,col){
@@ -184,7 +184,11 @@ function disk(x,y,z,r,h,c,r2=r,n=18){
  }
 }
 function ball(x,y,z,w,h,d,c,n=12){
- const p=(i,j)=>[x+w*cos(i*2*PI/n)*cos(j*PI/8),y+h*sin(j*PI/8),z+d*sin(i*2*PI/n)*cos(j*PI/8)]
+ const p=(i,j)=>{
+ const u=i*2*PI/n,v=j*PI/8,X=cos(u)*cos(v),Y=sin(v),Z=sin(u)*cos(v),pt=[x+w*X,y+h*Y,z+d*Z]
+ pt.shade=.54+.51*Math.max(0.,-.43*X+.86*Y+.28*Z)+.135*(1.-Math.abs(Z))
+ return pt
+ }
  for(let i=0;i<n;i++)for(let j=-4;j<4;j++)quad(p(i,j),p(i+1,j),p(i+1,j+1),p(i,j+1),c)
 }
 function slab(x,y,z,w,h,d,r,c){
@@ -270,6 +274,8 @@ function windowFrame(x,y,w,h){
  b(x,y,-1.128,w,h,.024,ice)
  if(!study){
  const low=y-h*.5
+ o(x+w*.29,y+h*.25,-1.115,w*.041,w*.041,.004,lamp,24)
+ for(let n=0;n<30;n++)o(x+w*.47*sin(n*94.8),y+h*(.225+.235*cos(n*4.56)),-1.115,.004,.004,.002,snow,5)
  for(let j=0;j<9;j++){
  const X=x+w*(-.43+j*.107),r=w*.073,Y=low+h*(.28+.16*cos(j*2.3))
  for(let k=0;k<3;k++){
@@ -362,10 +368,20 @@ if(desk){
  }
 }
 if(room===2){
+ for(const side of [-1,1]){
+  const ruby=[108,24,59];
+  for(let j=0;j<4;j++){
+   const x=side*(1.9+.47*j);
+   softPanel(x,1.1,-1.131,.432,2.17,.089,.026,ruby);
+   b(x+side*.201,1.078,-1.077,.006,2.06,.009,gold);
+   if(j%2===0){d(x,1.19,-.985,.047,.21,lamp);d(x,1.17,-.985,.071,.029,gold);d(x,1.394,-.985,.071,.029,gold)}
+  }
+  for(let j=0;j<10;j++)d(side*1.476,.003,-.68+j*.258,.024,.008,lamp);
+ }
  for(let i=-6;i<=6;i++)star(i*.187,1.952+.02*cos(i*2),-1.071,i%2?.029:.05,lamp)
  b(0,1.086,-1.1,2.625,1.463,.11,walnut)
  b(0,1.086,-1.034,2.52,1.366,.025,ivory)
- for(const s of [-1,1])for(let k=0;k<4;k++)d(s*(1.51-k*.066),.01,-.86,.061,7,k%2?coral:berry)
+ for(const s of [-1,1])for(let k=0;k<5;k++)d(s*(1.524-k*.053),.01,-.86,.058,7,k%2?berry:[114,18,50])
  for(let j=0;j<2;j++)for(let k=-2;k<=2;k++){
  const x=k*.55,z=.03+j*.735
  slab(x,.065,z,.49,.185,.438,.07,berry);softPanel(x,.445,z+.17,.505,.445,.137,.124,j%2?berry:coral);softPanel(x,.461,z+.244,.438,.36,.021,.103,j%2?coral:blush);star(x,.46,z+.26,.048,gold)
@@ -396,6 +412,45 @@ if(room===4){
  for(let j=-2;j<=2;j++)d(1.31+j*.023,.762,-.5,.009,.143+.057*sin(j),inks[j+2])
  softPanel(0,1.901,-1.11,2.1,.052,.057,.025,oak);for(let j=-5;j<=5;j++){const x=j*.178;tri([x-.079,1.885,-1.079],[x+.079,1.885,-1.079],[x,1.764,-1.072],inks[(j+5)%7])}
 }
+// Mount the 3D camera, accent lights and the HTML interaction planes on one time base.
+const reduced=matchMedia('(prefers-reduced-motion:reduce)').matches
+let powerLevel=0, houseLights=1, lens=1, airFlow=0, frame=0, baseUnit=0
+function playback(on,instant=false){
+ cancelAnimationFrame(frame)
+ const start=performance.now(),from=powerLevel,lights=houseLights,scale=lens,wind=airFlow
+ const duration=room===2?(on?1930:940):pc?(on?1560:420):880
+ const smooth=(t,a,b)=>{const k=Math.max(0,Math.min(1,(t-a)/(b-a)));return k*k*(3-2*k)}
+ function step(ms){
+  const t=instant||reduced||!gl?1:Math.min(1,Math.max(0,(ms-start)/duration))
+  const curve=smooth(t,0,1)
+  const beam=on?smooth(t,pc?.42:.49,pc?.85:.84):curve
+  powerLevel=from+((on?1:0)-from)*beam
+  if(on&&room===2)powerLevel+=.36*Math.sin(Math.PI*smooth(t,.6,1))
+  if(room===2){
+   houseLights=lights+((on?.27:1)-lights)*smooth(t,0,.72)
+   lens=scale+((on?1.092:1)-scale)*curve
+  }
+  if(study)airFlow=wind+((on?1:0)-wind)*curve
+  unit=baseUnit*lens
+  update()
+  if(t<1)frame=requestAnimationFrame(step)
+ }
+ frame=requestAnimationFrame(step)
+}
+function wire(){
+ const device=find(pc?'.workstation':room===2?'.projection':'.casement')
+ if(!device||(!pc&&room!==2&&!study))return
+ const isLit=()=>pc?(!device.classList.contains('sleeping')||device.classList.contains('booting')):room===2?body.classList.contains('showing'):body.classList.contains('breeze')
+ let on=isLit()
+ if(on)playback(true,true)
+ const signals=new MutationObserver(()=>{
+  const next=isLit()
+  if(next===on)return
+  on=next;playback(on)
+ })
+ signals.observe(pc?device:body,{attributes:true,attributeFilter:['class']})
+}
+
 let unit,ratio,draw,yaw=0,pitch=.27,panX=0,panY=.99,hot=0
 if(gl){
 const prog=gl.createProgram()
@@ -420,7 +475,7 @@ void main(){
 }`)
 shader(gl.FRAGMENT_SHADER,`
 precision highp float;
-uniform float baking;uniform sampler2D depthMap;
+uniform float baking,houseLights,powerLevel,airFlow;uniform sampler2D depthMap;
 float shadeAt(vec3 p){
  vec2 uv=vec2(p.x+.51*p.y,p.z-.42*p.y)/8.+.5;
  if(any(greaterThan(abs(uv-.5),vec2(.49)))||p.y>2.7)return 0.;
@@ -459,10 +514,10 @@ void main(){
  if(abs(y)<.028){
  float contact=0.;
  if(room==2.)contact=exp(-9.*pow(max(0.,x-1.30),2.)-10.*pow(max(0.,abs(p.z-.46)-.51),2.));
- if(room==3.)contact=exp(-25.*pow(max(0.,x-1.50),2.)-60.*pow(p.z+.68,2.));
+ if(room==3.)contact=exp(-25.*pow(max(0.,x-1.50),2.)-60.*((p.z+.68)*(p.z+.68)));
  if(room==1.||room==5.){
- contact=exp(-45.*pow(max(0.,abs(x-1.275)-.21),2.)-58.*pow(p.z+.78,2.));
- contact+=.58*exp(-16.*pow(p.x-.52,2.)-18.*pow(p.z-.78,2.));
+ contact=exp(-45.*pow(max(0.,abs(x-1.275)-.21),2.)-58.*((p.z+.78)*(p.z+.78)));
+ contact+=.58*exp(-16.*((p.x-.52)*(p.x-.52))-18.*((p.z-.78)*(p.z-.78)));
  }
  c*=1.-.21*contact;
  }
@@ -471,8 +526,8 @@ void main(){
  c+=vec3(.06,.035,.024)*smoothstep(-1.3,1.2,p.z);
  if(room==2.) c+=vec3(.14,.075,.045)*exp(-abs(p.z+.98));
  
- float floorLight=exp(-20.*abs(y))*exp(-2.*pow(p.z-.05,2.));
- c+=vec3(.112,.068,.022)*floorLight*exp(-5.*pow(x-1.21,2.));
+ float floorLight=exp(-20.*abs(y))*exp(-2.*((p.z-.05)*(p.z-.05)));
+ c+=vec3(.112,.068,.022)*floorLight*exp(-5.*((x-1.21)*(x-1.21)));
  if(room==2.){
  c+=vec3(.18,.135,.092)*exp(-2.1*abs(p.z+1.))*exp(-.9*abs(y-1.05));
  c+=vec3(.19,.07,.018)*exp(-6.*abs(x-1.39))*exp(-3.*abs(y-1.72));
@@ -495,7 +550,28 @@ void main(){
  }else if(p.y<-.31){
  c*=vec3(.58,.79,.99)*(.78+.27*noise(p.xy*3.7));
  }else{c*=.9+.1*grain;}
- if(active>.5 && abs(active-room)<.25)c=mix(c,vec3(1.,.84,.58),.16);
+  if(room==1.&&p.z< -1.1145&&p.z> -1.136&&abs(p.x)<.96&&abs(p.y-1.396)<.41){
+ c=mix(vec3(.21,.42,.66),vec3(.039,.102,.296),smoothstep(.98,1.84,p.y));
+ c+=vec3(.12,.19,.31)*exp(-8.*length(p.xy-vec2(.55,1.6)));
+ if(rgb.r>.52)c=vec3(.9,.96,1.);
+ }
+ if(room==1.){
+  vec3 v=vec3(max(abs(p.x)-.41,0.),p.y-1.12,p.z+.13);
+  float desk=exp(-5.*dot(v,v));
+  c*=1.-.12*desk;
+  c+=vec3(.08,.27,.48)*desk*powerLevel;
+  c+=vec3(.017,.064,.113)*powerLevel*exp(-2.*length(p-vec3(.28,.62,.44)));
+ }else if(room==2.){
+  vec3 v=vec3(max(abs(p.x)-1.1,0.),max(abs(p.y-1.086)-.61,0.),p.z+1.);
+  float reflected=1./(1.+2.26*dot(v,v));
+  float rim=exp(-38.*abs(p.y-.656))*smoothstep(-.14,.0,p.z);
+  c*=mix(vec3(.18,.125,.245),vec3(.88,.77,.87),houseLights);
+  c+=powerLevel*(reflected*vec3(.49,.36,.29)+rim*vec3(.22,.137,.063));
+ }else if(room==5.){
+  vec2 sun=vec2(p.x-.21-.17*airFlow,p.z+.34);
+  c+=vec3(.07,.14,.23)*airFlow*exp(-1.8*dot(sun,sun));
+ }
+ c+=.012*(grain-.5);
  gl_FragColor=vec4(c,1.);
 }`)
 gl.linkProgram(prog);if(!gl.getProgramParameter(prog,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(prog))
@@ -527,6 +603,7 @@ gl.deleteRenderbuffer(rb);gl.deleteFramebuffer(fb)
 draw=(t,point)=>{
  const w=cv.width,h=cv.height,s=unit*ratio
  gl.viewport(0,0,w,h)
+ gl.uniform1f(U('houseLights'),houseLights);gl.uniform1f(U('powerLevel'),powerLevel);gl.uniform1f(U('airFlow'),airFlow);
  gl.uniform2f(U('pan'),panX,panY);gl.uniform4f(U('turn'),cos(yaw),sin(yaw),cos(pitch),sin(pitch))
  gl.uniform2f(U('scale'),2*s/w,2*s/h)
  gl.uniform1f(U('time'),t);gl.uniform1f(U('perspective'),0)
@@ -582,9 +659,9 @@ if(steam){steam.className='cup-air';steam.innerHTML='<i></i><i></i>';body.append
 const rays=document.createElement('canvas')
 rays.id='hearth';rays.setAttribute('aria-hidden','true');cv.after(rays)
 function lighting(){
- rays.width=cv.width;rays.height=cv.height
+ if(rays.width!==cv.width||rays.height!==cv.height){rays.width=cv.width;rays.height=cv.height}
  const g=rays.getContext('2d')
- g.scale(ratio,ratio)
+ g.setTransform(ratio,0,0,ratio,0,0);g.clearRect(0,0,innerWidth,innerHeight)
  g.globalCompositeOperation='lighter'
  function pool(x,y,z,width,height,alpha,tint='255,185,78'){
  const [X,Y]=project(x,y,z)
@@ -595,7 +672,7 @@ function lighting(){
  }
  for(const sign of [-1,1]){
  if(room===2){
- pool(sign*1.39,1.74,-.81,.43,.85,.35)
+ pool(sign*1.39,1.74,-.81,.43,.85,.35*houseLights)
  pool(sign*1.43,.015,-.58,.49,.13,.32)
  }else{
  const x=sign*(room===3?1.345:1.22)
@@ -609,9 +686,10 @@ function lighting(){
  pool(.807,1.023,-.232,.21,.2,.53)
  pool(.807,.755,-.13,.348,.107,.64,'255,200,104')
  pool(.81,.862,-.24,.27,.32,.24)
- if(pc)pool(0,.755,.083,.62,.12,.28,'104,188,255')
+ if(pc){pool(0,.755,.083,.76,.16,.52*powerLevel,'104,188,255');pool(0,1.156,-.1,.92,.62,.24*powerLevel,'110,184,255')}
  else pool(0,.04,.85,.83,.13,.13,'183,226,255')
  }
+ if(room===2){for(const side of [-1,1])for(const x of [1.9,2.84])pool(x*side,1.3,-.98,.32,.64,.76*houseLights,'255,160,66');pool(0,1.15,-1.015,1.97,1.14,.29*powerLevel,'255,217,164');pool(0,.065,.41,1.55,.31,.18*powerLevel,'255,185,119')}
  if(room===2)for(let i=-6;i<=6;i++)pool(i*.187,1.952+.02*cos(i*2),-1.071,.106,.106,.62)
  if(room===3)for(let i=-4;i<=4;i++)pool(i*.24,1.938+.015*cos(i*2),-.879,.14,.11,.56)
 }
@@ -631,14 +709,14 @@ function update(){
 const zoom=1
 function resize(){
  ratio=Math.min(devicePixelRatio||1,gl?2:1.35)
- unit=Math.min(innerWidth/(desk?3.08:3.24),innerHeight/(room===3?2.66:2.88))*zoom
+ baseUnit=Math.min(innerWidth/(desk?3.08:3.24),innerHeight/(room===3?2.66:2.88))*zoom;unit=baseUnit*lens
  cv.width=Math.round(innerWidth*ratio);cv.height=Math.round(innerHeight*ratio)
  update()
 }
 body.classList.add('suite')
 resize();addEventListener('resize',resize)
-const observe=new MutationObserver(()=>{if(find('.grid .tier,.monitor,.casement,.frames,.projection')){update();observe.disconnect()}})
-observe.observe(document.querySelector('main'),{childList:true,subtree:true})
+const observe=new MutationObserver(()=>{if(find('.grid .tier,.monitor,.casement,.frames,.projection')){update();wire();observe.disconnect()}})
+if(find('.monitor,.projection,.casement'))wire();else observe.observe(document.querySelector('main'),{childList:true,subtree:true})
 })()
 }
 
