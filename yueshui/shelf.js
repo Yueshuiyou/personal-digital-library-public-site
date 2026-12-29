@@ -9,7 +9,7 @@ async function init(){
  const grid=m.querySelector('.grid')
  if(id){
  const record=list.find(r=>r.id===id)
- const back=m.querySelector('a');back.href=root+(key==='anime'?'&desktop=1':key==='movie'?'&show=1':key==='reading'?'&contents=1':'');back.textContent='← 返回'
+ const back=m.querySelector('a');back.href=root+(key==='anime'?'&desktop=1':key==='movie'?'&show=1':key==='reading'?'&contents=1':'');if(q.get('from')==='journal')back.href='./#journal';back.textContent='← 返回'
  const a=document.createElement('article');grid.replaceWith(a);if(!record){a.textContent='未找到文章';return}
 document.title=record.title+' · Yueshui';document.body.style.background='#eceef0';a.style.cssText='max-width:794px;padding:clamp(24px,7vw,90px);margin:12px auto 48px;white-space:pre-wrap;background:white;color:#222;line-height:1.9;overflow-wrap:anywhere'
 const heading=document.createElement('h1');heading.style.cssText='font-size:20px;margin:0 0 24px';heading.textContent=record.title;a.append(heading)

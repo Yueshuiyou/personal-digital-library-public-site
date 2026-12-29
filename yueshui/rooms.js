@@ -50,7 +50,7 @@ function startMonitor(room, power, open) {
  }
  power.onclick = () => {
   if (room.classList.contains('booting')) return
-  if (reduced.matches || !room.classList.contains('sleeping')) return ready()
+  if (!room.classList.contains('sleeping')) return ready()
   room.classList.add('booting')
   timer = setTimeout(ready, 1580)
  }
@@ -82,9 +82,9 @@ function fabric(button){
    varying vec3 position;
    vec3 fabricAt(vec3 v){
     float s=v.x,t=v.y;
-    float pull=smoothstep(.17*t,.82+.18*t,phase);
+    float pull=smoothstep(.072+.16*t,.77+.22*t,phase);
     float lag=sin(3.14159*pull);
-    float r=s*(1.023-1.072*pull);
+    float r=s*(1.023-.948*pull);
     float x=1.007-r+lag*t*(.045*sin(7.*t-5.*phase)+.045*pull);
     float phi=50.265*s+.69*sin(12.57*s+1.5*t)+.53*cos(t*3.8+s*5.)+.57*t*sin(9.*t+6.*s-15.*phase)*lag;
     float fold=sin(phi)+.14*sin(phi*2.)+.2*sin(phi*.5+t);
@@ -113,11 +113,11 @@ function fabric(button){
     float spots=exp(-3.3*length(vec2(abs(position.x)-.61,position.y-.74)));
     float cavity=clamp(.78+position.z*4.,.41,1.);
     float grain=fract(sin(dot(floor(gl_FragCoord.xy),vec2(96.735,46.257)))*3648.);
-    vec3 base=vec3(.83,.114,.217);
+    vec3 base=vec3(.762,.052,.142);
     if(abs(uv.y-.922)<.006||abs(uv.y-.939)<.0025||uv.x>.993) base=vec3(1.,.751,.366);
     vec3 c=base*(.3+.72*exposure+.51*spots)*cavity;
-    c+=vec3(.21,.117,.086)*highlight+.033*grain+.13*vec3(.95,.46,.25)*spots;
-    c*=1.-.44*smoothstep(.74,1.,position.y);
+    c*=.72+.28*smoothstep(-1.,.48,position.y); c+=vec3(.24,.093,.069)*highlight+.021*grain+.13*vec3(.95,.46,.25)*spots;
+    c+=vec3(.18,.081,.017)*exp(-5.*abs(position.y+.9))*(.6+.6*exposure); c*=1.-.44*smoothstep(.74,1.,position.y);
     gl_FragColor=vec4(c,1.);
    }`)
   g.linkProgram(program)
@@ -147,13 +147,13 @@ function fabric(button){
   new ResizeObserver(draw).observe(button)
   return (on,instant)=>{
    cancelAnimationFrame(frame)
-   const start=performance.now(),from=value,goal=on?1:0
+   let start;const from=value,goal=on?1:0
    function step(t){
-    const p=instant?1:Math.min(1,Math.max(0,(t-start)/(on?1490:970)))
+    start??=t; const p=instant?1:Math.min(1,Math.max(0,(t-start)/(matchMedia("(prefers-reduced-motion:reduce)").matches?1100:on?3040:1580)))
     value=from+(goal-from)*p;draw()
     if(p<1)frame=requestAnimationFrame(step)
    }
-   step(start)
+   if(instant)step(0);else frame=requestAnimationFrame(step)
   }
  } catch(error){console.warn('使用简化帷幕',error.message);sheet.remove();return ()=>{}}
 }
@@ -188,28 +188,31 @@ function cinema(mount, fill) {
  let timer
  function toggle(on, instant=false) {
   clearTimeout(timer)
-  const immediate = instant || matchMedia('(prefers-reduced-motion: reduce)').matches
+  const immediate = instant, reduced=matchMedia('(prefers-reduced-motion:reduce)').matches
   pull(on,immediate)
   screen.classList.toggle('instant',immediate)
   screen.classList.toggle('screen-on',on)
   document.body.classList.toggle('showing',on)
   files.inert = true
+  files.setAttribute('aria-hidden','true')
   close.hidden = !on
   curtain.disabled = on
   if (on) {
    timer=setTimeout(()=>{
-    files.inert=false
+    files.inert=false;files.removeAttribute('aria-hidden')
     if(!instant) (files.querySelector('a')||close).focus({preventScroll:true})
-   },immediate?0:1650)
+   },immediate?0:reduced?1110:3120)
   } else if(!instant) curtain.focus({preventScroll:true})
-  history.replaceState(null,'',on?'?s=movie&show=1':'?s=movie')
+
  }
  curtain.onclick=()=>toggle(true)
  close.onclick=()=>toggle(false)
  addEventListener('keydown', e=>{
   if(e.key==='Escape' && !close.hidden)toggle(false)
  })
- toggle(new URLSearchParams(location.search).has('show'),true)
+ const landing=new URL(location.href)
+ toggle(landing.searchParams.has('show'),true)
+ if(landing.searchParams.has('show')){landing.searchParams.delete('show');history.replaceState(null,'',landing)}
 }
 
 async function workroom(mount,list,owner){

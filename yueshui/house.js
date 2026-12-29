@@ -2,91 +2,9 @@
 const cv=document.querySelector('#model'),{sin,cos,PI}=Math
 if(!cv&&(location.search.includes('&id=')||location.search.includes('&new')))return
 if(!cv)return
-const air=document.createElement('canvas');air.id='air';document.body.prepend(air)
-const sky=air.getContext('2d'),still=matchMedia('(prefers-reduced-motion: reduce)').matches
+const still=matchMedia('(prefers-reduced-motion: reduce)').matches
 let seed=321
 const rand=()=>((seed=seed*16807%2147483647)/2147483647)
-// The distant snowline is cached. Only nearby flakes and chimney smoke move.
-const ridge = document.createElement('canvas')
-const horizon = ridge.getContext('2d')
-function landscape(w,h) {
- ridge.width=w
- ridge.height=h
- const g=horizon
- let state=8242
- const random=()=> (state=state*16807%2147483647)/2147483647
- const tw=Math.min(w,h)
- const blue=g.createLinearGradient(0,0,0,h)
- for(const [at,tint] of [[0,'#020e2c'],[.34,'#093e73'],[.68,'#538bb4'],[1,'#061936']])blue.addColorStop(at,tint)
- g.fillStyle=blue;g.fillRect(0,0,w,h)
- function mist(x,y,r,c) {
-  const light=g.createRadialGradient(x,y,0,x,y,r)
-  light.addColorStop(0,c);light.addColorStop(1,'transparent')
-  g.fillStyle=light;g.fillRect(x-r,y-r,2*r,2*r)
- }
- for(let i=0;i<450;i++){
-  const x=w*random(),y=h*random()*.64
-  g.fillStyle='rgba(211,248,255,'+random()*.72+')'
-  g.fillRect(x,y,1.1,1.1)
- }
- g.globalCompositeOperation='screen'
- mist(.27*w,h*.44,h*.53,'#237ebd9c')
- for(let i=0;i<w;i+=2){
-  const q=i/w,base=h*(.36-.21*Math.sin(q*5.5+.06)+.048*Math.sin(q*11))
-  const a=(.12+.032*Math.sin(i*.055)+.026*Math.sin(i*.015))*(1-q)
-  const stream=g.createLinearGradient(i,base-h*.21,i,base+h*.12)
-  stream.addColorStop(0,'transparent')
-  stream.addColorStop(.58,'rgba(55,207,202,'+a+')')
-  stream.addColorStop(.63,'rgba(129,253,244,'+a+')')
-  stream.addColorStop(1,'transparent')
-  g.fillStyle=stream;g.fillRect(i,base-h*.21,2,h*.33)
- }
- const mx=w*.108,my=h*.205,mr=tw*.039
- mist(mx,my,tw*.22,'#81caff6b');mist(mx,my,tw*.084,'#b7e5ffab')
- g.beginPath();g.arc(mx,my,mr,0,PI*2);g.fillStyle='#fff8dc';g.fill()
- g.globalCompositeOperation='source-over'
- g.save()
- g.filter='blur(2px)'
- for (let layer=0;layer<4;layer++) {
-  const height=x=>h*(.57+layer*.101-.058*cos(x*.009+layer*4)-.042*cos(x*.019+layer)-.016*sin(x*.033+2))
-  g.fillStyle=['#356799','#234c7d','#102e5a','#071c40'][layer]
-  g.beginPath();g.moveTo(-10,h+10)
-  for(let x=-10;x<w+12;x+=5)g.lineTo(x,height(x)+random()*6)
-  g.lineTo(w+10,h+10);g.fill()
-  if(layer===0)continue
-  g.beginPath()
-  for(let x=-5;x<w+14;x+=3+4*random()){
-   const y=height(x)+14,ht=(.45+random())*(layer*layer*.009*tw+13)
-   for(let j=0;j<4;j++){
-    const width=ht*(.065+.041*j),bottom=y-ht*(.6-.21*j)
-    g.moveTo(x-width,bottom);g.lineTo(x,bottom-ht*.46);g.lineTo(x+width,bottom)
-   }
-  }
-  g.fill()
- }
- g.restore()
- const shade=g.createLinearGradient(0,0,w,0)
- shade.addColorStop(0,'#0011351c');shade.addColorStop(.49,'#03193209');shade.addColorStop(.78,'#031532d6');shade.addColorStop(1,'#010c26f7')
- g.fillStyle=shade;g.fillRect(0,0,w,h)
-}
-let last=0
-function weather(t){
- requestAnimationFrame(weather)
- if(t-last<40)return
- const w=innerWidth,h=innerHeight
- if(air.width!==w||air.height!==h||!last){air.width=w;air.height=h;landscape(w,h)}
- else if(still)return
- last=t
- sky.drawImage(ridge,0,0)
- for(let i=0;i<335;i++){
-  const k=1+i%5,x=(i*311.731+sin(i+t*.00028)*k*7+w)%w,y=(i*72.113+t*.006*k)%h
-  const r=i%22===0?3.3:k*.31
-  sky.fillStyle='rgba(227,249,255,'+(r>2?.17:.45+.23*sin(t*.001+i))+')'
-  sky.beginPath();sky.arc(x,y,r,0,2*PI);sky.fill()
- }
-}
-requestAnimationFrame(weather)
-
 const names=['动画演出','电影','漫画','作画','个人随笔'],routes=['anime','movie','manga','archive','reading']
 const tip=document.createElement('div');tip.id='room';tip.hidden=true;document.body.append(tip)
 const gl=cv.getContext('webgl',{antialias:true,alpha:true})
@@ -753,7 +671,7 @@ let motion=null
 function enter(i){
  if(entering||i<0||i>=5)return
  const route=routes[i]
- if(still){location.assign('./shelf.html?v=winter31&s='+route);return}
+ if(still){location.assign('./shelf.html?v=lake42&s='+route);return}
  sessionStorage.setItem('island-view',JSON.stringify({yaw,pitch,zoom:goal,i}))
  motion={start:performance.now(),yaw,pitch,zoom,panX,panY,target:i+1}
  entering=true;tip.hidden=true;hot=0;drag=null
@@ -761,7 +679,7 @@ function enter(i){
  document.body.style.setProperty('--wall',tones[i])
  document.body.classList.remove('arrive')
  document.body.classList.add('entering')
- setTimeout(()=>location.assign('./shelf.html?v=winter31&s='+route),850)
+ setTimeout(()=>location.assign('./shelf.html?v=lake42&s='+route),850)
 }
 document.querySelectorAll('.profile a').forEach(a=>a.addEventListener('click',e=>{
  if(e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return
@@ -783,9 +701,10 @@ cv.onpointerup=e=>{
 }
 cv.onpointercancel=()=>{drag=null;hot=0;tip.hidden=true}
 cv.onpointerleave=()=>{cancelAnimationFrame(scanFrame);tip.hidden=true;hot=0}
-cv.addEventListener('wheel',e=>{e.preventDefault();goal=clamp(goal*Math.exp(-e.deltaY*.0012),.61,2.05);until=performance.now()+2000;tip.hidden=true;hot=0},{passive:false})
+cv.addEventListener('wheel',e=>{if(!e.shiftKey)return;e.preventDefault();goal=clamp(goal*Math.exp(-e.deltaY*.0012),.61,2.05);until=performance.now()+2000;tip.hidden=true;hot=0},{passive:false})
 function animate(ms){
  requestAnimationFrame(animate)
+ if(document.hidden||scrollY>cv.clientHeight+100)return
  const dt=ms-prevTime
  if(dt<(gl?24:120))return
  prevTime=ms;aim(dt)
