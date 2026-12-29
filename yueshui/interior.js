@@ -158,13 +158,15 @@ body.classList.add('indoors');body.style.setProperty('--wall',wallTone)
 const {sin,cos,PI}=Math,cv=document.createElement('canvas')
 cv.id='interior';body.prepend(cv)
 const gl=cv.getContext('webgl',{antialias:true,alpha:true})
-const mesh=[]
+const mesh=[],roomNormals=[]
 let room=0
 function tri(a,b,c,color){
  const u=b.map((v,i)=>v-a[i]),v=c.map((v,i)=>v-a[i])
  let x=u[1]*v[2]-u[2]*v[1],y=u[2]*v[0]-u[0]*v[2],z=u[0]*v[1]-u[1]*v[0]
  const light=color===lamp?1:.71+.29*Math.abs((-.43*x+.86*y+.28*z)/(Math.hypot(x,y,z)||1))
  const col=color.map(n=>n*light/255)
+ const len=Math.hypot(x,y,z)||1
+ for(const pt of [a,b,c])roomNormals.push(x/len,y/len,z/len)
  for(const p of [a,b,c])mesh.push(...p,...(p.shade&&color!==lamp?color.map(n=>n*p.shade/255):col),room,color===lamp?1:0)
 }
 function quad(a,b,c,d,col){tri(a,b,c,col);tri(a,c,d,col)}
@@ -211,6 +213,8 @@ function books(x,y,z,n,w){
  const X=x+w*((k+.5)/n-.5),H=.15+.099*(.5+.5*sin(k*44+y*98)),W=w/n*.93
  b(X,y+H/2,z,W,H,.124,inks[(k+Math.floor(y*9))%7])
  b(X,y+H*.65,z+.064,W*.78,.009,.005,ivory)
+ for(const h of [.061,.118,.91])b(X,y+H*h,z+.063,W*.784,.003,.003,k%2?gold:ivory)
+ for(let line=0;line<3;line++)b(X,y+H*(.41-.072*line),z+.063,W*(line===2?.43:.63),.003,.003,k%2?walnut:ivory)
  }
 }
 
@@ -322,6 +326,27 @@ if(desk){
  d(.807,.753,-.232,.011,.362,oak)
  o(.807,1.071,-.232,.144,.123,.144,gold,20);d(.807,1.031,-.232,.151,.034,ivory)
  o(.807,1.034,-.232,.08,.033,.08,lamp)
+ for(let k=0;k<40;k++){
+  const a=k*PI/20
+  for(let step=0;step<9;step++){
+   const q=step*PI/19
+   o(.807+.1446*cos(q)*cos(a),1.069+.123*sin(q),-.232+.1446*cos(q)*sin(a),.0039,.012,.0039,[224,154,73],6)
+  }
+ }
+ d(.807,1.19,-.232,.014,.018,oak)
+ d(.807,.762,-.232,.049,.013,gold,.031)
+ for(const side of [-1,1])for(const t of [-1,1]){
+  const x=X+side*.204,z=Z+t*.184
+  d(x,.024,z,.023,.022,walnut);d(x,.046,z,.0235,.011,gold)
+  d(x,.358,z,.03,.018,walnut)
+ }
+ if(pc){
+  for(let j=0;j<3;j++){
+   b(-.77,.759+j*.048,.076,.271,.028,.007,ivory)
+   b(-.77,.754+j*.048,.081,.251,.003,.003,wood)
+  }
+  b(.486,.798,.154,.002,.002,.047,dark)
+ }
  if(pc){
  cushion(0,.759,-.148,.365,.22,.034,.066,beam,true)
  b(0,.83,-.192,.068,.176,.072,beam)
@@ -601,7 +626,7 @@ function shader(type,source){
  gl.attachShader(prog,sh)
 }
 shader(gl.VERTEX_SHADER,`
-attribute vec3 p,col;attribute float id,lamp;
+attribute vec3 p,col,normal;varying vec3 geomNormal;attribute float id,lamp;
 uniform float baking;uniform vec2 pan;uniform float perspective;uniform vec4 turn;uniform vec2 scale;uniform float time;
 varying vec3 world;varying float glow;varying vec3 rgb;varying float room;
 void main(){
@@ -611,12 +636,12 @@ void main(){
  float depth=z*turn.z+y*turn.w;
  gl_Position=vec4(vec2(x,y*turn.z-z*turn.w)*scale,-depth*.08,1.-depth*perspective);
  if(baking>.5)gl_Position=vec4((p.x+.51*p.y)/4.,(p.z-.42*p.y)/4.,.8-p.y*.64,1.);
- world=p;glow=lamp;rgb=col+lamp*vec3(.1,.07,.03)*sin(time*1.7+id);
+ geomNormal=normal;world=p;glow=lamp;rgb=col+lamp*vec3(.1,.07,.03)*sin(time*1.7+id);
  room=id;
 }`)
 shader(gl.FRAGMENT_SHADER,`
 precision highp float;
-uniform float baking,houseLights,powerLevel,airFlow;uniform sampler2D depthMap;
+uniform float baking,houseLights,powerLevel,airFlow;uniform sampler2D depthMap,roomDepth;uniform float survey,pxPerMetre;uniform vec2 renderSize;varying vec3 geomNormal;
 float shadeAt(vec3 p){
  vec2 uv=vec2(p.x+.51*p.y,p.z-.42*p.y)/8.+.5;
  if(any(greaterThan(abs(uv-.5),vec2(.49)))||p.y>2.7)return 0.;
@@ -635,6 +660,10 @@ float noise(vec2 p){
 }
 void main(){
  if(baking>.5){gl_FragColor=vec4(world.y/3.,0.,0.,1.);return;}
+ if(survey>.5){
+  float z=(dot(world,vec3(0.,.2667,.96378))+5.)*.1;
+  gl_FragColor=vec4(floor(z*255.)/255.,fract(z*255.),0.,1.);return;
+ }
  if(pick>.5){gl_FragColor=vec4(room/10.,0.,0.,1.);return;}
  vec3 c=rgb;
  vec3 p=world;
@@ -774,6 +803,73 @@ void main(){
  }
  if(glow>.5)c=mix(c,vec3(1.05,.857,.548),room==2.?.66:.84);
  c+=.014*(grain-.5);
+ // Screen-space contact shadows. Sample reconstructed points in the tangent hemisphere.
+ vec2 st=gl_FragCoord.xy/renderSize;
+ vec3 N=normalize(geomNormal+vec3(0.,0.,.00001));
+ vec3 eye=vec3(0.,.2667,.96378);
+ vec3 up=vec3(0.,.96378,-.2667);
+ if(dot(N,eye)<0.)N=-N;
+ float distanceZ=dot(p,eye);
+ float angle=6.283185*hash(floor(gl_FragCoord.xy));
+ vec2 unitQ=vec2(cos(angle),sin(angle));
+ float ao=0.,contactGlow=0.;
+ for(int i=0;i<20;i++){
+  float f=(float(i)+.47)*.05,r=.007+.206*f*f;
+  vec2 delta=r*unitQ;
+  vec2 zSample=texture2D(roomDepth,st+delta*pxPerMetre/renderSize).rg;
+  float dz=dot(zSample,vec2(1.,1./255.))*10.-5.-distanceZ;
+  vec3 diff=vec3(delta.x,0.,0.)+up*delta.y+eye*dz;
+  float dist=length(diff);
+  float falloff=1.-smoothstep(.015,.226,dist);
+  ao+=max(0.,dot(N,diff)-.0025)*falloff/(.002+dist);
+  unitQ=mat2(-.73737,.67549,-.67549,-.73737)*unitQ;
+ }
+ ao=min(.54,ao*.111);
+ if(glow<.5){
+  float face=clamp(dot(eye,N),0.,1.);
+  float fresnel=pow(1.-face,3.);
+  vec3 lampPos=vec3(p.x<0.?-1.217:1.217,1.601,-.04);
+  if(room==2.)lampPos=vec3(sign(p.x)*1.736,1.511,-.938);
+  vec3 warm=lampPos-p;
+  float exposure=1./(.7+dot(warm,warm));
+  vec3 L=normalize(warm);
+  vec3 cold=normalize(vec3(.47,.61,-1.));
+  float under=max(0.,-N.y);
+  float bounce=max(0.,dot(N,L));
+  float glossy=pow(max(0.,dot(N,normalize(eye+L))),31.);
+  float moongloss=pow(max(0.,dot(N,normalize(eye+cold))),15.);
+  float window=room==3.?.44:room==2.?powerLevel*.74:1.;
+  float fill=max(0.,dot(cold,N));
+  float wrap=exp(-.72*p.x*p.x)*smoothstep(-1.1,-.35,p.z);
+  float velvet=smoothstep(.02,.06,p.z)*(room==2.?1.:0.);
+  float wood=smoothstep(.034,.13,rgb.r-rgb.b);
+  float waviness=noise(p.xy*vec2(4.,13.)+p.z*21.);
+  float fiber=noise(vec2((p.x+p.z)*13.,p.y*191.+2.3*waviness+p.z*57.));
+  c*=1.+wood*(.107*(fiber-.5)+.096*(waviness-.5));
+  c*=1.-.164*under;
+  c+=vec3(1.,.578,.25)*exposure*(bounce*.126+glossy*.23)*houseLights;
+  c+=vec3(.175,.371,.658)*wrap*(.35*fill+.38*moongloss+.13*fresnel)*window;
+  c+=vec3(.292,.071,.079)*velvet*fresnel*houseLights;
+  if(room==1.||room==5.){
+   vec3 tableLamp=vec3(.807,1.036,-.232)-p;
+   vec3 Lt=normalize(tableLamp);
+   float cone=smoothstep(.3,.79,Lt.y);
+   float shine=pow(max(0.,dot(N,normalize(Lt+eye))),39.);
+   c+=vec3(.45,.244,.068)*(.031*max(0.,dot(N,Lt))*(.29+.71*cone)+.117*shine)/(.105+dot(tableLamp,tableLamp));
+   if(p.y<.033&&length(p.xz-vec2(.08,.35))<.954){
+    float thread=.5+.5*sin(p.x*592.)*sin(p.z*498.);
+    c*=.89+.068*thread+.115*grain;
+    float ring=length(p.xz-vec2(.08,.35));
+    c+=vec3(.12,.093,.075)*exp(-218.*abs(ring-.802));
+   }
+  }
+  c*=vec3(1.)-ao*vec3(.928,.992,1.);
+  c+=vec3(.023,.009,.005)*ao;
+  c=max(vec3(.002),c);
+  c=c*(1.124+.136*c)/(1.+.32*c);
+  c=mix(c,vec3(.013,.027,.079),.223*(1.-smoothstep(.023,.29,length(c))));
+ }
+
   // Looking through the cabin window at the same blue hour.
  vec2 centerW=room==4.?vec2(-1.237,1.28):vec2(0.,1.396);
  vec2 sizeW=room==4.?vec2(.498,1.054):vec2(room==1.?1.92:1.55,.82);
@@ -804,7 +900,10 @@ void main(){
    float shape=(1.-uv.y/h)*(.48+.32*fract(uv.y/h*6.))+.062*noise(v*160.);
    if(d<shape&&uv.y<h)skyColor=mix(vec3(.029,.071,.157),vec3(.354,.595,.826),.229*(2.-layer)+.19*step(.64,fract((uv.y+.115*d)/h*6.))+.18*noise(v*94.));
   }
-  c=skyColor+.017*grain;
+  float icefilm=pow(max(0.,1.-min(min(uv.x,1.-uv.x),min(uv.y,1.-uv.y))*9.),2.);
+  c=mix(skyColor,vec3(.68,.836,.995),icefilm*(grain+.16)*.55);
+  c+=vec3(.18,.123,.057)*exp(-48.*abs(uv.x-.93+.121*uv.y));
+  c+=vec3(.08,.18,.227)*exp(-6.*abs(aurora-v.y));
  }
  c=max(vec3(0.),c);
  c=pow(c,vec3(1.096,1.095,1.055));
@@ -817,7 +916,10 @@ for(const [name,n,o] of [['p',3,0],['col',3,3],['id',1,6],['lamp',1,7]]){
  const i=gl.getAttribLocation(prog,name);gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,n,gl.FLOAT,false,32,o*4)
 }
 const U=n=>gl.getUniformLocation(prog,n)
-// Bake directional shadows once for this fixed room.
+gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(roomNormals),gl.STATIC_DRAW)
+ const normalSlot=gl.getAttribLocation(prog,'normal')
+ gl.enableVertexAttribArray(normalSlot);gl.vertexAttribPointer(normalSlot,3,gl.FLOAT,false,12,0)
+ // Bake directional shadows once for this fixed room.
 const tex=gl.createTexture(),fb=gl.createFramebuffer(),rb=gl.createRenderbuffer()
 gl.bindTexture(gl.TEXTURE_2D,tex)
 gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1024,1024,0,gl.RGBA,gl.UNSIGNED_BYTE,null)
@@ -836,6 +938,11 @@ gl.bindFramebuffer(gl.FRAMEBUFFER,null)
 gl.bindTexture(gl.TEXTURE_2D,tex)
 gl.uniform1f(U('baking'),0)
 gl.deleteRenderbuffer(rb);gl.deleteFramebuffer(fb)
+const roomBuffer=gl.createFramebuffer(),roomTexture=gl.createTexture(),roomDepth=gl.createRenderbuffer()
+ gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,roomTexture)
+ for(const a of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,a,gl.NEAREST)
+ for(const a of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,a,gl.CLAMP_TO_EDGE)
+ let publishedView=''
 draw=(t,point)=>{
  const w=cv.width,h=cv.height,s=unit*ratio
  gl.viewport(0,0,w,h)
@@ -847,6 +954,22 @@ draw=(t,point)=>{
  gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT)
  gl.uniform1f(U('pick'),pick);gl.uniform1f(U('active'),hot)
  gl.drawArrays(gl.TRIANGLES,0,mesh.length/8)
+ }
+ gl.uniform2f(U('renderSize'),w,h)
+ gl.uniform1f(U('pxPerMetre'),s)
+ const current=[w,h,s,yaw,pitch].join(',')
+ if(current!==publishedView){
+  gl.uniform1i(U('roomDepth'),0)
+  gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,roomTexture)
+  gl.bindFramebuffer(gl.FRAMEBUFFER,roomBuffer)
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,w,h,0,gl.RGBA,gl.UNSIGNED_BYTE,null)
+  gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,roomTexture,0)
+  gl.bindRenderbuffer(gl.RENDERBUFFER,roomDepth);gl.renderbufferStorage(gl.RENDERBUFFER,gl.DEPTH_COMPONENT16,w,h)
+  gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.RENDERBUFFER,roomDepth)
+  gl.uniform1f(U('survey'),1);pass(0)
+  gl.bindFramebuffer(gl.FRAMEBUFFER,null)
+  gl.uniform1f(U('survey'),0);gl.uniform1i(U('roomDepth'),1)
+  publishedView=current
  }
  if(point){
  const b=cv.getBoundingClientRect(),pixel=new Uint8Array(4)
@@ -990,7 +1113,19 @@ function air(ms){
   }
   g.globalAlpha=1
  }
- for(let j=0;j<133;j++){
+ if(desk||room===4){
+  const [cx,cy]=project(desk?.19:-1.25,1.72,-1.04)
+  g.save();g.globalCompositeOperation='lighter'
+  let ray=g.createLinearGradient(cx,cy,cx-.54*unit,cy+1.63*unit)
+  ray.addColorStop(0,'rgba(166,212,255,.007)');ray.addColorStop(.56,'rgba(163,211,255,.0024)');ray.addColorStop(1,'rgba(123,178,255,0)')
+  g.fillStyle=ray
+  for(let j=0;j<29;j++){
+   const x=cx+(j*.006+.036*sin(t*.233)) *unit
+   g.beginPath();g.moveTo(x,cy);g.lineTo(x+.31*unit,cy);g.lineTo(x-.74*unit,cy+1.67*unit);g.lineTo(x-1.51*unit,cy+1.67*unit);g.fill()
+  }
+  g.restore()
+ }
+ for(let j=0;j<157;j++){
   const u=fract(j*.753+t*.006),v=fract(j*.413-t*.017)
   const x=(u-.5)*4.8+.042*cos(t+j),y=v*2.32
   const [X,Y]=project(x,y,-.04)

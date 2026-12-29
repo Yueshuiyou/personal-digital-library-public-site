@@ -2,7 +2,7 @@
 const base=self.registration.scope
 const url=f=>new URL(f,base).href
 const prefix='yueshui:'+base+':'
-const version=prefix+'lake-44'
+const version=prefix+'snow-47'
 const index=url('../public-records.json')
 const shell=['index.html','shelf.html','article.js','rooms.js','interior.js','house.js','atlas.css','studio.css','rooms.css','winter.css','lake.css','portrait.jpg','journal.js','shelf.js','vista.js','offline.js'].map(url)
 const publicPhotos=items=>[...new Set((JSON.stringify(items).match(/\/images\/[a-zA-Z0-9_.-]+\.(?:png|webp|avif|gif|jpe?g)/gi)||[]).map(p=>url('.'+p)))]

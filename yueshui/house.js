@@ -25,16 +25,27 @@ function box(x,y,z,w,h,d,col){
 }
 const cinemaScreen=[255,246,226]
 const snow=[231,250,255],ice=[133,193,239],dark=[24,48,79],beam=[69,99,136],lamp=[255,196,108],wall=[148,182,211]
-let prev
-for(let j=0;j<8;j++){
- let ring=[]
- for(let i=0;i<60;i++){
- const a=i*PI/30,r=[0,2.65,3.65,4.16,4.4,4,3,.1][j]*(1+(rand()-.5)*.09)
- ring.push([r*cos(a),[0,0,-.04,-.19,-.48,-1.05,-1.52,-1.85][j]+(j>2?rand()*.22:0),r*.83*sin(a)])
- }
- if(prev)for(let i=0;i<60;i++)quad(prev[i],ring[i],ring[(i+1)%60],prev[(i+1)%60],j<4?snow:j===4?ice:[52+rand()*50,122,181])
- prev=ring
+// Rounded cap and convex glacial keel with a continuous tangent at the snow line.
+function hull(a,t){
+ const k=cos(t),r=4.295*k*(1+.014*sin(5*a+.34)+.012*cos(8*a-1.4)*k)
+ const f=sin(t)
+ const y=-.419+(t>=0?.435*(1-(1-f)**2.1):1.349*f)+.034*sin(4*a-.6)*k*k*(1-f)+.055*Math.exp(-((k-.89)**2)*115)*Math.max(0,1+Math.sin(8*a)+.24*Math.cos(17*a))*Math.max(0,2*f)
+ const q=Math.min(1,Math.max(0,(y+.72)/.46)),c=q*q*(3-2*q)
+ const light=.67+.29*Math.max(0,.83*f+k*(-.52*cos(a)+.36*sin(a)))+.12*Math.pow(1-Math.abs(k*sin(a)),2)
+ const col=[.139+.15*k+.68*c,.318+.265*k+.43*c,.62+.242*k+.126*c]
+ return [r*cos(a),y,.826*r*sin(a),...col.map(v=>v*light),0,0]
 }
+let rim=[]
+for(let j=0;j<=48;j++){
+ const row=[]
+ for(let i=0;i<=128;i++){
+  row.push(hull(i*PI/64,(j/48-.5)*PI))
+  if(i&&j)mesh.push(...rim[i-1],...row[i-1],...row[i],...rim[i-1],...row[i],...rim[i])
+ }
+ rim=row
+}
+for(let i=0;i<380;i++)rand()
+
 const ivory=[255,239,211],coral=[235,122,134],blush=[255,189,184],mint=[144,224,203],jade=[48,137,137],gold=[236,171,79],oak=[187,115,78],walnut=[104,62,65],berry=[151,51,78],peach=[251,202,148],lav=[174,170,229],green=[49,141,101],glass=[94,166,199]
 const inks=[coral,jade,ivory,gold,lav,berry,mint]
 function disk(x,y,z,r,h,c,r2=r,n=18){
@@ -62,21 +73,42 @@ function slab(x,y,z,w,h,d,r,c){
  for(let k=0;k<2;k++)tri([x,y+k*h,z],pt(i,k),pt(i+1,k),c)
  }
 }
+// Reuse the atlas from the shore for the little island's evergreen silhouettes.
+const sprays=[[0.0382,0.1642,0.1667,0.794],[0.8178,0.1562,0.1438,0.849],[1.8825,0.2126,0.159,1.03],[2.569,0.202,0.1406,1.012],[3.157,0.21,0.1633,0.765],[3.933,0.2172,0.1545,0.919],[4.7173,0.226,0.1546,1.087],[5.7619,0.1934,0.1582,0.992],[2.6169,0.1681,0.1982,0.783],[3.4323,0.1523,0.2205,0.844],[4.0384,0.2246,0.2344,1.002],[5.0202,0.1574,0.1985,1.015],[5.7558,0.1759,0.2233,0.825],[6.3119,0.1454,0.1984,1.053],[7.2737,0.1517,0.2174,1.094],[7.988,0.2129,0.1963,0.993],[4.8671,0.1752,0.2743,0.962],[5.7378,0.1628,0.2581,0.981],[6.5037,0.1385,0.2746,0.851],[7.3242,0.2023,0.2602,0.834],[8.1553,0.1919,0.2836,0.814],[8.7155,0.1452,0.281,0.907],[9.6284,0.1657,0.3054,0.878],[10.3251,0.1408,0.2996,1.009],[7.1389,0.1804,0.3355,1.04],[8.1329,0.1891,0.3645,0.86],[8.7413,0.1339,0.3351,0.852],[9.6955,0.1441,0.3668,0.991],[10.2708,0.1549,0.3733,0.945],[11.1343,0.1351,0.3526,0.863],[12.0166,0.1133,0.3537,0.921],[12.6469,0.1479,0.3586,0.905],[9.5648,0.16,0.4039,0.811],[10.3947,0.1633,0.409,0.787],[11.0726,0.1307,0.4146,0.862],[12.1214,0.1505,0.4039,0.972],[12.9086,0.1659,0.4212,0.953],[13.7175,0.1637,0.4085,0.795],[14.3859,0.156,0.432,0.905],[15.0273,0.1695,0.4134,0.883],[12.1456,0.0935,0.4846,0.829],[12.7982,0.1248,0.5005,0.983],[13.63,0.1503,0.4682,1.099],[14.4841,0.1389,0.4835,1.101],[15.1479,0.1373,0.4907,0.827],[16.0668,0.0959,0.4979,0.885],[16.8561,0.099,0.5028,0.968],[17.4198,0.1289,0.487,1.054],[14.4548,0.1338,0.5742,0.774],[15.4073,0.1192,0.5723,0.838],[16.1398,0.094,0.5633,1.033],[16.9142,0.1174,0.5793,1.058],[18.1548,0.1172,0.5576,0.761],[18.9146,0.0941,0.5773,0.821],[19.9155,0.0809,0.5666,1.109],[16.76,0.1157,0.6472,0.821],[17.5091,0.0726,0.653,0.888],[18.4336,0.0878,0.6192,0.976],[19.4142,0.1107,0.6204,0.945],[20.291,0.0851,0.6465,0.929],[21.0794,0.0916,0.6504,0.765],[22.266,0.086,0.6372,0.974],[19.1333,0.064,0.7152,1.054],[20.0358,0.09,0.719,0.95],[21.0869,0.0817,0.7159,0.806],[21.7661,0.0744,0.704,0.928],[22.8235,0.0844,0.7035,1.019],[23.6755,0.088,0.7178,0.82],[24.4088,0.0896,0.682,0.794],[21.5395,0.0599,0.7781,0.84],[22.6585,0.0689,0.7674,1.002],[24.1943,0.0747,0.7609,0.886],[25.2505,0.0778,0.7852,1.044],[26.5642,0.073,0.7581,0.989],[23.832,0.0365,0.8481,0.824],[25.1366,0.0353,0.8324,1.068],[26.2608,0.0449,0.8626,0.8],[27.9154,0.0368,0.8529,1.089],[28.8902,0.0527,0.8611,0.834],[26.1362,0.0324,0.8939,0.907],[27.4748,0.0283,0.8914,0.833],[29.0401,0.0311,0.9288,0.783],[30.0863,0.0319,0.8873,0.863],[31.3593,0.0304,0.8976,0.895],[0,0.017,1,1],[1.571,0.017,1,1],[3.142,0.017,1,1],[4.713,0.017,1,1]]
+const firData=new DataView(Uint8Array.from(atob('XABqAH0CmwCC/t6WPP0QVu4R5d6WPJ4skN7K2t6WPEIfJe+r7t6WPEYDTgF3BT1rHH0CmwA1BhbkecwB/f93BZm9HX0CmwAABcMvnAMdxfbc9VVd9mwVg+1F/izTbrIOTOXc9bSc9mwVg+2D8Mwkk8wkV+Tg6ExOwEwkfOOS6UnCUs0joOLg6M6ew0wkfONh6NQcjXgbdQTn6+CVO0Ul4vYM1uCVO507e+qCzuCVOzY0I/e83uCVO3M0NAGI3eKTOI05VPhDy+KTOJxKTO93xuKTOCpJBfgK0+KTOA41vgF+5C5xInM0NAEQ5RDqe+szugB+5JPKIHM0NAEi5L00oz9ESf5821Vc9Wk+Kff04SzTbjs51/B827Wb9mk+Kfde18wkk55Gi/IG1FM/uTxG4/GQ1E++SNpFOvEG1N2bvjxG4/Gl09kYipUFWAGd/BSauBUUthYs4xSauLYvZCPl2BSauFoizhLG7BSauM0ECwKSA5c/H5UFWAFQBBsXeUcGuQCSA0CWGZUFWAEbA8fNnO4Qsx3387Rl94QYcRRg/DAobj8fOgz381Si9YQYcRSe7s/Yk+UmUx/75tJiv2QneB6t50w5U+QnnR375kyuxWQneB585tfgjZAecgRQ6RKZuV0oHRV10xKZubU+bB7syxKZuU43xREm3BKZuYs3dgAO3Q6WvKU8bwzIyg6WvLRNXxL9xQ6WvEJMpgmQ0g6WvPE2AAEE5JEyI4s3dgCW5BQRfBQ4/f8E5DORHos3dgCo48HIoqo7ohEB27Vl9oFBggp64TAobq5GMAQB21Wj9YFBggrk1s/Yk/JIcRCM0+JkulRJyA8V1FI+SbZJIA+M01O8vlRJyA8r09zkijf+UAcVC9d1GIL/BgL3DzEjb2MBUfpRDjS5W2MBUfoLCdGV0YL/BgIACKkKpUITFRES++h89ScUjAitBTUsar0VY/n7ACafR84Vxfge98ygwCoUZwiV9LsZmnNAyQma4hl557Q+bQIE6z8cauc7oPZR5yCZQqo7nfVD3+ahsaY+MAKn3eQdiERZF/7M3C5x4FhZUPx13jcScHZZhvny3SGaQ3RZuvkk3AKkqVdZXPyt2/wVgwAAAQACAAEAAAIAAwABBAAFAAkAAAQACQAIAAAFAAYACgAABQAKAAkAAAYABwALAAAGAAsACgAABwAEAAgAAAcACAALAAAIAAkADQAACAANAAwAAAkACgAOAAAJAA4ADQAACgALAA8AAAoADwAOAAALAAgADAAACwAMAA8AABAAEQASAAEQABIAEwABFAAVABYAARQAFgAXAAEYABkAHQAAGAAdABwAABkAGgAeAAAZAB4AHQAAGgAbAB8AABoAHwAeAAAbABgAHAAAGwAcAB8AABwAHQAhAAAcACEAIAAAHQAeACIAAB0AIgAhAAAeAB8AIwAAHgAjACIAAB8AHAAgAAAfACAAIwAAJAAlACYAASQAJgAnAAEoACkALQAAKAAtACwAACkAKgAuAAApAC4ALQAAKgArAC8AACoALwAuAAArACgALAAAKwAsAC8AACwALQAxAAAsADEAMAAALQAuADIAAC0AMgAxAAAuAC8AMwAALgAzADIAAC8ALAAwAAAvADAAMwAANAA1ADYAATQANgA3AAE4ADkAOgABOAA6ADsAATwAPQBBAAA8AEEAQAAAPQA+AEIAAD0AQgBBAAA+AD8AQwAAPgBDAEIAAD8APABAAAA/AEAAQwAAQABBAEUAAEAARQBEAABBAEIARgAAQQBGAEUAAEIAQwBHAABCAEcARgAAQwBAAEQAAEMARABHAABIAEkATgAASABOAE0AAEkASgBPAABJAE8ATgAASgBLAFAAAEoAUABPAABLAEwAUQAASwBRAFAAAEwASABNAABMAE0AUQAATQBOAFMAAE0AUwBSAABOAE8AVAAATgBUAFMAAE8AUABVAABPAFUAVAAAUABRAFYAAFAAVgBVAABRAE0AUgAAUQBSAFYAAFIAUwBYAABSAFgAVwAAUwBUAFkAAFMAWQBYAABUAFUAWgAAVABaAFkAAFUAVgBbAABVAFsAWgAAVgBSAFcAAFYAVwBbAAA='),c=>c.charCodeAt(0)).buffer)
+const firN=firData.getUint16(0,true),firT=firData.getUint16(2,true)
 function tree(x,z,h){
- disk(x,-.12,z,.07,h,walnut,.025,8)
- for(let j=0;j<9;j++){
- const t=j/9,r=h*.237*(1-t*.85),y=h*(.12+t*.87)
- for(let i=0;i<10;i++){
- const a=i*.628+j*2.4,l=r*(.7+.3*rand())
- const p=(m,b,k)=>[x+l*m*cos(a+b),y+k*l,z+l*m*sin(a+b)]
- quad(p(1,0,0),p(.5,.51,.27),p(0,0,1.01),p(.5,-.51,.27),dark)
- quad(p(.91,0,.09),p(.48,.44,.37),p(0,0,1.06),p(.48,-.44,.37),snow)
+ disk(x,-.12,z,.035*h,h+.104,walnut,.007,8)
+ const bark=[19,54,67],spruce=[42,89,98]
+ const phase=rand()*6.28
+ const verts=new Float32Array(firN*4)
+ for(let i=0;i<sprays.length;i++){
+  if(i%3===1&&i<72)continue
+  const [a,r,level,w]=sprays[i],s=h*r*1.08,c=cos(phase+a),b=sin(phase+a)
+  for(let j=0,off=4;j<firN;j++,off+=9){
+   const X=firData.getInt16(off,true)/22000,Y=w*firData.getInt16(off+2,true)/22000,Z=firData.getInt16(off+4,true)/22000
+   const nx=firData.getInt8(off+6)/127,ny=firData.getInt8(off+7)/127,nz=firData.getInt8(off+8)/127
+   verts[j*4]=x+s*(X*c-Y*b)
+   verts[j*4+1]=h*level+s*Z
+   verts[j*4+2]=z-s*(X*b+Y*c)
+   const sun=-.43*(nx*c-ny*b)+.86*nz-.28*(nx*b+ny*c)
+   verts[j*4+3]=(.52+.53*Math.max(0,sun))*(.74+.26*level)
+  }
+  for(let j=0,o=4+firN*9;j<firT;j++,o+=7){
+   const mat=firData.getUint8(o+6),rgb=mat===0?snow:mat===1?bark:spruce
+   for(let k=0;k<3;k++){
+    const v=firData.getUint16(o+2*k,true)*4,f=verts[v+3]/255
+    mesh.push(verts[v],verts[v+1],verts[v+2],rgb[0]*f,rgb[1]*f,rgb[2]*f,0,0)
+   }
+  }
  }
- }
+ // Preserve the original layout seed for all subsequent architecture.
+ for(let j=1;j<90;j++)rand()
 }
+
 for(let i=0;i<14;i++){const a=PI*(1+i/13);tree(3.91*cos(a),2.93*sin(a),1.6+rand()*1.7)}
 for(let s of [-1,1]){tree(s*3.34,1.24,1.95);tree(s*2.97,1.98,1.11)}
-for(let i=0;i<38;i++){let a=i*2.4;ball(3.92*cos(a),-.12,3.14*sin(a),.26+rand()*.29,.14+rand()*.15,.29,snow,8)}
+for(let i=0;i<76;i++)rand()
 slab(0,-.06,0,6.07,.26,2.96,.24,beam)
 slab(0,.19,0,6.16,.07,3,.26,snow)
 for(let j=0;j<6;j++){
@@ -292,10 +324,7 @@ for(const y of [2.15,4.1]){
   if(j%2)ball(x,v-.034,1.41,.031,.039,.031,lamp,6)
  }
 }
-for(let j=0;j<83;j++){
- const a=2.4*j,x=3.98*cos(a),z=3.26*sin(a),r=.1+rand()*.21
- disk(x,-.22,z,r,-.19-rand()*.73, j%4===0?frosted:ice,.022,6)
-}
+for(let i=0;i<166;i++)rand()
 for(let side of [-1,1])for(let j=0;j<3;j++){
  const z=1.77+j*.55
  disk(side*1.07,.65,z,.148,.05,brass)
@@ -367,13 +396,8 @@ function flurry(t){
   dust.globalAlpha=.2*(1-p)
   dust.drawImage(particle,cx+s*(.56*p*p+.115*sin(p*8-t*1.4)*p)-r,cy-s*(p*1.4+.05)-r,2*r,2*r)
  }
- for(let j=0;j<56;j++){
-  const a=1+(j%8),px=((.6519*j%1)*w+45*sin(.37*t+j)+.72*t*a+w)%w
-  const py=(j*123.67+t*(10+4*a))%(h+32)-16
-  const r=(a===8?9:1+a*.36)*Math.sqrt(zoom)
-  dust.globalAlpha=(a===8?.2:.55)*(.73+.27*cos(j+t))
-  dust.drawImage(particle,px-r,py-r,2*r,2*r)
- }
+ cv.iceInFront?.(dust,w,h,particle)
+
 }
 if(gl){
 const prog=gl.createProgram()
@@ -484,7 +508,7 @@ void main(){
  }
  c+=.05*(grain-.5);
  }else if(p.y<-.31){
- c*=vec3(.58,.79,.99)*(.78+.27*noise(p.xy*3.7));
+ float a=smoothstep(-.696,-.31,p.y); c*=mix(vec3(.65,.809,1.12),vec3(1.),a)*(.954+.046*noise(p.xy*7.));c+=vec3(.024,.118,.156)*(1.-smoothstep(-1.76,-.781,p.y));
  }else{c*=vec3(.76,.87,1.09)*(.89+.11*grain);}
  c=pow(max(c,vec3(0.)),vec3(1.14,1.11,1.045));
   if(room>.5){
