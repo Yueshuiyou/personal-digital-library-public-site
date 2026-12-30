@@ -157,7 +157,8 @@ body.classList.add('indoors');body.style.setProperty('--wall',wallTone)
 
 const {sin,cos,PI}=Math,cv=document.createElement('canvas')
 cv.id='interior';body.prepend(cv)
-const gl=cv.getContext('webgl',{antialias:true,alpha:true})
+const roomImage='./evening-'+key+'.webp?v=dusk53'
+const gl=navigator.maxTouchPoints>0||navigator.deviceMemory<=4?null:cv.getContext('webgl',{antialias:true,alpha:true,powerPreference:'low-power',failIfMajorPerformanceCaveat:true})
 const mesh=[],roomNormals=[]
 let room=0
 function tri(a,b,c,color){
@@ -207,6 +208,7 @@ function slab(x,y,z,w,h,d,r,c){
 room=['','anime','movie','manga','archive','reading'].indexOf(key)
 const color=[null,mint,blush,lav,peach,blush][room],white=[255,255,255],wood=[214,155,106],black=[31,36,48]
 const study=room===5,pc=room===1,desk=study||pc
+if(gl){
 const b=box,d=disk,o=ball
 function books(x,y,z,n,w){
  for(let k=0;k<n;k++){
@@ -577,6 +579,7 @@ if(room!==2){
    d(X,.109,-.41,.045,.012,inks[i])
   }
  }
+}
 }
 // Mount the 3D camera, accent lights and the HTML interaction planes on one time base.
 const reduced=matchMedia('(prefers-reduced-motion:reduce)').matches
@@ -956,7 +959,7 @@ capture.onload=()=>{
  gl.uniform1f(U('loaded'),1);gl.activeTexture(gl.TEXTURE0)
  update()
 }
-capture.src='./evening-'+key+'.webp?v=dusk53'
+capture.src=roomImage
 gl.activeTexture(gl.TEXTURE0)
 
 // Bake directional shadows once for this fixed room.
@@ -1020,26 +1023,9 @@ draw=(t,point)=>{
 }
 
 }else{
- // Depth-buffered fallback for computers with WebGL disabled.
- const c=cv.getContext('2d')
- draw=()=>{
- const W=cv.width,H=cv.height,img=c.createImageData(W,H),zbuf=new Float32Array(W*H).fill(-100)
- const pos=i=>{const [x,y,z]=project(mesh[i],mesh[i+1],mesh[i+2]);return [x*ratio,y*ratio,(mesh[i+2]*cos(yaw)-mesh[i]*sin(yaw))*cos(pitch)+(mesh[i+1]-panY)*sin(pitch)]}
- for(let i=0;i<mesh.length;i+=24){
- const [x,y,z]=pos(i),[u,v,q]=pos(i+8),[a,b,r]=pos(i+16),det=(u-x)*(b-y)-(v-y)*(a-x)
- if(Math.abs(det)<.001)continue
- const X=Math.min(W-1,Math.ceil(Math.max(x,u,a))),Y=Math.min(H-1,Math.ceil(Math.max(y,v,b)))
- for(let j=Math.max(0,Math.floor(Math.min(y,v,b)));j<=Y;j++)for(let k=Math.max(0,Math.floor(Math.min(x,u,a)));k<=X;k++){
- const l=((k-x)*(b-y)-(j-y)*(a-x))/det,m=((u-x)*(j-y)-(v-y)*(k-x))/det
- if(l<0||m<0||l+m>1)continue
- const n=j*W+k,t=z+l*(q-z)+m*(r-z)
- if(zbuf[n]>t)continue
- zbuf[n]=t;for(let f=0;f<3;f++)img.data[4*n+f]=mesh[i+3+f]*264
- img.data[4*n+3]=255
- }
- }
- c.putImageData(img,0,0)
- }
+ const c=cv.getContext('2d'),still=new Image()
+ draw=()=>{const w=6.24*unit*ratio,h=2.88*unit*ratio;if(!still.naturalWidth)return;c.drawImage(still,(cv.width-w)/2,(cv.height-h)/2,w,h);if(room===2&&houseLights<1){c.fillStyle='rgba(8,5,29,'+((1-houseLights)*.43)+')';c.fillRect(0,0,cv.width,cv.height)}}
+ still.onload=()=>update();still.src=roomImage
 }
 function project(x,y,z){
  return [innerWidth/2+(x*cos(yaw)+z*sin(yaw))*unit,innerHeight/2+((z*cos(yaw)-x*sin(yaw))*sin(pitch)-(y-panY)*cos(pitch))*unit]
@@ -1122,11 +1108,11 @@ const dust=document.createElement('canvas')
 dust.id='room-air';dust.setAttribute('aria-hidden','true');rays.after(dust)
 let previous=-99
 function air(ms){
- requestAnimationFrame(air)
- if(document.hidden||ms-previous<(reduced?66:41))return
+ if(!reduced)requestAnimationFrame(air)
+ if(document.hidden||ms-previous<(reduced?66:80))return
  previous=ms
- const W=innerWidth,H=innerHeight
- if(dust.width!==W||dust.height!==H){dust.width=W;dust.height=H}
+ const W=innerWidth,H=innerHeight,D=Math.min(1,Math.sqrt(540000/(W*H)))
+ if(dust.width!==Math.round(W*D)||dust.height!==Math.round(H*D)){dust.width=Math.round(W*D);dust.height=Math.round(H*D);dust.style.width='100%';dust.style.height='100%';dust.getContext('2d').setTransform(D,0,0,D,0,0)}
  const g=dust.getContext('2d'),t=ms*(reduced?.00063:.001)
  g.clearRect(0,0,W,H)
  const fract=n=>n-Math.floor(n)
@@ -1135,7 +1121,7 @@ function air(ms){
   const width=unit*(study?1.45:pc?1.83:.43),height=unit*.724
   g.save()
   g.beginPath();g.rect(X-width/2,Y-height/2,width,height);g.clip()
-  for(let j=0;j<103;j++){
+  for(let j=0;j<50;j++){
    const k=fract(j*.681),x=fract(j*.173+t*(.022+.015*k)+.017*sin(t+j)),y=fract(j*.361+t*(.07+.16*k))
    g.beginPath();g.fillStyle='rgba(217,244,255,'+(.18+k*.71)+')'
    g.arc(X+width*(x-.5),Y+height*(y-.5),.37+k*.92,0,PI*2);g.fill()
@@ -1159,13 +1145,13 @@ function air(ms){
   let ray=g.createLinearGradient(cx,cy,cx-.54*unit,cy+1.63*unit)
   ray.addColorStop(0,'rgba(166,212,255,.007)');ray.addColorStop(.56,'rgba(163,211,255,.0024)');ray.addColorStop(1,'rgba(123,178,255,0)')
   g.fillStyle=ray
-  for(let j=0;j<29;j++){
+  for(let j=0;j<14;j++){
    const x=cx+(j*.006+.036*sin(t*.233)) *unit
    g.beginPath();g.moveTo(x,cy);g.lineTo(x+.31*unit,cy);g.lineTo(x-.74*unit,cy+1.67*unit);g.lineTo(x-1.51*unit,cy+1.67*unit);g.fill()
   }
   g.restore()
  }
- for(let j=0;j<157;j++){
+ for(let j=0;j<44;j++){
   const u=fract(j*.753+t*.006),v=fract(j*.413-t*.017)
   const x=(u-.5)*4.8+.042*cos(t+j),y=v*2.32
   const [X,Y]=project(x,y,-.04)
@@ -1190,7 +1176,7 @@ function update(){
 }
 const zoom=1
 function resize(){
- ratio=Math.min(devicePixelRatio||1,gl?2:1.35)
+ ratio=Math.min(devicePixelRatio||1,1.25,Math.sqrt(1250000/(innerWidth*innerHeight)))
  baseUnit=Math.min(innerWidth/(desk?3.08:3.24),innerHeight/(room===3?2.66:2.88))*zoom;unit=baseUnit*lens
  cv.width=Math.round(innerWidth*ratio);cv.height=Math.round(innerHeight*ratio)
  update()

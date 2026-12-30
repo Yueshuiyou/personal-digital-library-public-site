@@ -2,13 +2,13 @@
 const base=self.registration.scope
 const url=f=>new URL(f,base).href
 const prefix='yueshui:'+base+':'
-const version=prefix+'tide-55'
+const version=prefix+'lite-56'
 const index=url('../public-records.json')
-const shell=['index.html','shelf.html','article.js','rooms.js','interior.js','house.js','atlas.css','studio.css','rooms.css','winter.css','lake.css','portrait.jpg','journal.js','shelf.js','vista.js','offline.js',...["evening-anime.webp","evening-movie.webp","evening-manga.webp","evening-archive.webp","evening-reading.webp"]].map(url)
+const shell=[...["lite-shore.webp","lite-bay.webp","lite-deep.webp","lite-narrow.webp"],'index.html','shelf.html','article.js','rooms.js','interior.js','house.js','atlas.css','studio.css','rooms.css','winter.css','lake.css','portrait.jpg','journal.js','shelf.js','vista.js','offline.js',...["evening-anime.webp","evening-movie.webp","evening-manga.webp","evening-archive.webp","evening-reading.webp"]].map(url)
 const publicPhotos=items=>[...new Set((JSON.stringify(items).match(/\/images\/[a-zA-Z0-9_.-]+\.(?:png|webp|avif|gif|jpe?g)/gi)||[]).map(p=>url('.'+p)))]
 async function download(key){
  const asset=new URL(key)
- if(shell.includes(key))asset.searchParams.set('build','tide55')
+ if(shell.includes(key))asset.searchParams.set('build','lite56')
  const r=await fetch(asset.href,{cache:'no-cache',credentials:'omit',signal:AbortSignal.timeout(24000)})
  if(!r.ok||r.redirected)throw Error('资源无法下载')
  return r
@@ -33,7 +33,7 @@ async function save(cache,res){
 }
 self.addEventListener('install',e=>e.waitUntil((async()=>{
  const cache=await caches.open(version)
- await Promise.all(shell.map(async key=>cache.put(key,await download(key))))
+ for(let i=0;i<shell.length;i+=4)await Promise.all(shell.slice(i,i+4).map(async key=>cache.put(key,await download(key))))
  await save(cache,await download(index))
  await self.skipWaiting()
 })()))
@@ -75,7 +75,7 @@ self.addEventListener('fetch',e=>{
   return
  }
  // Old readers used pathname-only caching. The direct link has unique paths on its first visit.
- const alias=new Map([['tide55.html','index.html'],['vista.55.js','vista.js'],['feed.55.js','journal.js'],['lake.55.css','lake.css']].map(([a,b])=>[url(a),url(b)]))
+ const alias=new Map([...[["vista56.js","vista.js"],["feed56.js","journal.js"],["lake56.css","lake.css"],["house56.js","house.js"],["blue56.html","index.html"]],['tide55.html','index.html'],['vista.55.js','vista.js'],['feed.55.js','journal.js'],['lake.55.css','lake.css']].map(([a,b])=>[url(a),url(b)]))
  const file=alias.get(key)||(key===base?url('index.html'):key)
  if(!shell.includes(file)&&!file.startsWith(url('images/')))return
  e.respondWith((async()=>{
@@ -84,7 +84,7 @@ self.addEventListener('fetch',e=>{
   if(!saved)return fetch(e.request)
   // Do not let an earlier offline build shadow a newer versioned resource.
   const v=u.searchParams.get('v')
-  if(v && !['tide55','dusk53','lake42','42','wire2','velvet54'].includes(v)){
+  if(v && !['lite56','tide55','dusk53','lake42','42','wire2','velvet54'].includes(v)){
    try{
     const live=await fetch(e.request,{cache:'no-cache',signal:AbortSignal.timeout(3800)})
     if(live.ok)return live

@@ -12,11 +12,11 @@
    if(!rooms.has(type))continue
    const a=el('a','leaf')
    a.href='./shelf.html?s='+type+'&id='+encodeURIComponent(record.id)+(preview?'&preview=1':'')+'&from=journal'
-   const text=Article.plain(record.content||'').replace(/https?:\/\/\S+/g,'').replace(/\s+/g,' ').trim()
+   const text=record.image?'':Article.plain(record.content||'').replace(/https?:\/\/\S+/g,'').replace(/\s+/g,' ').trim()
    const cover=el('div','cover-art')
    if(record.image){
     const image=new Image()
-    image.loading='lazy';image.alt=''
+    image.loading='lazy';image.decoding='async';image.fetchPriority='low';image.alt=''
     image.src=record.image.startsWith('/images/')?'.'+record.image:record.image
     cover.append(image)
    }else{
