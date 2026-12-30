@@ -80,7 +80,8 @@ function fish(id,x,y,s,t,angle){
  }
 }
 const stars=Array.from({length:78},()=>[chance(),chance(),chance(),chance()])
-let w=0,h=0,shore=0,depthLine=0,offset=0,task=0,clock=1.3,prev=0,origin=.48,started=0
+let w=0,h=0,shore=0,depthLine=0,offset=0,task=0,clock=.25,prev=0,origin=.48,started=0
+let frameX=0,frameY=0,ratio=1,leapAt=-.4,arcWidth=163
 let paused=matchMedia('(prefers-reduced-motion:reduce)').matches
 const btn=document.createElement('button')
 btn.type='button';btn.className='tide-control';bay.append(btn)
@@ -90,7 +91,7 @@ function ring(x,y,r,a){
  c.strokeStyle='rgba(195,243,255,'+a+')'
  c.beginPath();c.ellipse(x,y,r,r*.143,0,0,2*PI);c.stroke()
 }
-function lake(t,top,bh){
+function lake(t,top,bh,show){
  c.save();c.translate(0,top);c.beginPath();c.rect(0,0,w,bh);c.clip()
  c.lineWidth=1.15
  for(const [u,v,r,k] of stars){
@@ -100,32 +101,46 @@ function lake(t,top,bh){
   c.fillRect(x,y*bh,(2+v*r*24)*a,1+r*v*1.7)
   if(a>.85&&r>.74)c.fillRect(x+2,y*bh-2,1.2,5)
  }
- const phase=(t-started)%6.8,scale=min(w*.158,bh*.173),span=min(w*.55,bh*.75)
- const water=.796*bh,left=origin*w-span/2
- if(phase<2.4){
-  const u=phase/2.4
-  const x=left+span*u,y=water-4*u*(1-u)*bh*.31
+ if(show)jump(t,(t-started)%6.8,.796*bh,origin*w,min(w*.55,bh*.75),min(w*.158,bh*.173),bh*.31,2.4)
+ c.restore()
+}
+function jump(t,phase,water,middle,span,scale,height,duration){
+ const left=middle-span/2
+ if(phase<duration){
+  const u=phase/duration
+  const x=left+span*u,y=water-4*u*(1-u)*height
   c.save();c.beginPath();c.rect(0,0,w,water);c.clip()
-  fish(0,x,y,scale,t,Math.atan((1-2*u)*1.24*bh/span))
+  for(let j=0;j<23;j++){
+   const d=stars[j],p=u-d[0]*.22
+   if(p<=0)continue
+   const tx=left+span*p,ty=water-4*p*(1-p)*height+(d[2]-.4)*scale*.37
+   c.fillStyle='rgba(199,248,255,'+(.8*(1-d[0]))+')'
+   c.fillRect(tx,ty,1.5+d[1],1.6+d[1])
+  }
+  fish(0,x,y,scale,t,Math.atan((1-2*u)*4*height/span))
   c.restore()
  }
  for(const i of [0,1]){
-  const a=phase-2.4*i
+  const a=phase-duration*i
   if(a<0||a>1.68)continue
   const x=left+i*span
-  for(let j=0;j<3;j++)ring(x,water,scale*(.12+.82*a+j*.188),(.72-.42*a)/(1+j*.45))
+  for(let j=0;j<3;j++)ring(x,water,scale*(.12+.52*a+j*.123),(.72-.42*a)/(1+j*.45))
   for(let j=0;j<16;j++){
    const d=stars[j],p=a*1.54
    if(p<1){c.fillStyle='#d4fcffe0';c.fillRect(x+(d[1]-.5)*scale*p*2,water-2.12*scale*d[2]*p*(1-p),2,3)}
   }
  }
- c.restore()
 }
 function paint(t){
  c.clearRect(0,0,w,h)
- const top=shore-offset,bottom=depthLine-offset
+ const top=shore-offset,bottom=depthLine-offset,water=frameY-offset+ratio*744,near=water>0&&water<h+125*ratio
  if(top>0){
   c.save();c.beginPath();c.rect(0,0,w,top);c.clip()
+  if(near){
+   const narrow=arcWidth<125
+   c.lineWidth=1.14
+   jump(t,(t-leapAt)%6.6,water,frameX+ratio*((narrow?799:843)+arcWidth/2),ratio*arcWidth,ratio*(narrow?60:76),ratio*(narrow?67:106),2)
+  }
   for(const [u,v,r,k]of stars){
    const x=u*w+14*sin(t*.69+6*k)+r*6,y=((v+t*(.022+.057*r))%1)*shore-offset
    c.fillStyle='rgba(234,247,255,'+(.32+.53*k)+')'
@@ -133,12 +148,13 @@ function paint(t){
   }
   c.restore()
  }
- if(top<h&&bottom>0)lake(t,top,depthLine-shore)
+ if(top<h&&bottom>0)lake(t,top,depthLine-shore,!near)
 }
 function run(ms){
  task=0
  if(document.hidden||paused||offset>=depthLine)return
- if(ms-prev>=(offset+h<=shore?84:62)){
+ const active=offset+h>shore||(clock-leapAt)%6.6<2.15
+ if(ms-prev>=(active?46:86)){
   clock+=min(.12,(ms-prev)*.001);prev=ms;paint(clock)
  }
  task=requestAnimationFrame(run)
@@ -158,10 +174,18 @@ function resize(){
  const d=min(devicePixelRatio||1,1.22,sqrt(480000/(w*h)))
  canvas.width=Math.round(w*d);canvas.height=Math.round(h*d)
  c.setTransform(d,0,0,d,0,0)
+ const box=document.querySelector('#model').getBoundingClientRect()
+ ratio=box.width/1440;frameX=box.left;frameY=box.top+scrollY
+ arcWidth=min(155,max(86,(w-frameX)/ratio-892))
  shore=bay.getBoundingClientRect().top+scrollY;depthLine=shore+bay.clientHeight
  refresh()
 }
 btn.onclick=()=>{paused=!paused;label();refresh()}
+home.addEventListener('click',e=>{
+ if(paused||e.target.closest('a,button,.profile'))return
+ const x=(e.clientX-frameX)/ratio,y=(e.clientY+scrollY-frameY)/ratio
+ if(x>740&&x<1075&&y>525&&y<811){leapAt=clock;refresh()}
+})
 bay.addEventListener('click',e=>{
  if(e.target!==bay||paused)return
  origin=max(.29,min(.71,e.clientX/w));started=clock;refresh()
