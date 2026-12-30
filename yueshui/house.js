@@ -25,27 +25,25 @@ function box(x,y,z,w,h,d,col){
 }
 const cinemaScreen=[255,246,226]
 const snow=[231,250,255],ice=[133,193,239],dark=[24,48,79],beam=[69,99,136],lamp=[255,196,108],wall=[148,182,211]
-// Rounded cap and convex glacial keel with a continuous tangent at the snow line.
+// Oblate snow dome with a continuous curvature and smoothly varying icy translucency.
 function hull(a,t){
- const k=cos(t),r=4.295*k*(1+.014*sin(5*a+.34)+.012*cos(8*a-1.4)*k)
- const f=sin(t)
- const y=-.419+(t>=0?.435*(1-(1-f)**2.1):1.349*f)+.034*sin(4*a-.6)*k*k*(1-f)+.055*Math.exp(-((k-.89)**2)*115)*Math.max(0,1+Math.sin(8*a)+.24*Math.cos(17*a))*Math.max(0,2*f)
- const q=Math.min(1,Math.max(0,(y+.72)/.46)),c=q*q*(3-2*q)
- const light=.67+.29*Math.max(0,.83*f+k*(-.52*cos(a)+.36*sin(a)))+.12*Math.pow(1-Math.abs(k*sin(a)),2)
- const col=[.139+.15*k+.68*c,.318+.265*k+.43*c,.62+.242*k+.126*c]
- return [r*cos(a),y,.826*r*sin(a),...col.map(v=>v*light),0,0]
+ const v=sin(t),k=cos(t),r=4.31*k
+ const y=v<0?-.429+1.28*v:-.429+.443*(1-(1-v)**2.4)
+ const j=Math.max(0,Math.min(1,(-y-.14)/1.47))
+ const f=j*j*(3-2*j)
+ const lit=.949+.048*cos(a+2.13)
+ return [r*cos(a),y,.826*r*sin(a),lit*(.968-.673*f),lit*(.911-.66*f),lit*(1.004-.515*f),0,-7]
 }
 let rim=[]
-for(let j=0;j<=48;j++){
+for(let j=0;j<=68;j++){
  const row=[]
- for(let i=0;i<=128;i++){
-  row.push(hull(i*PI/64,(j/48-.5)*PI))
+ for(let i=0;i<=192;i++){
+  row.push(hull(i*PI/96,(j/68-.5)*PI))
   if(i&&j)mesh.push(...rim[i-1],...row[i-1],...row[i],...rim[i-1],...row[i],...rim[i])
  }
  rim=row
 }
 for(let i=0;i<380;i++)rand()
-
 const ivory=[255,239,211],coral=[235,122,134],blush=[255,189,184],mint=[144,224,203],jade=[48,137,137],gold=[236,171,79],oak=[187,115,78],walnut=[104,62,65],berry=[151,51,78],peach=[251,202,148],lav=[174,170,229],green=[49,141,101],glass=[94,166,199]
 const inks=[coral,jade,ivory,gold,lav,berry,mint]
 function disk(x,y,z,r,h,c,r2=r,n=18){
@@ -416,7 +414,7 @@ void main(){
  float light=id<.5?0.:id<1.5?insight.x:id<2.5?insight.y:id<3.5?insight.z:id<4.5?insight.w:study;
  float k=light*light*(3.-2.*light);
  // Negative material numbers identify moving mesh groups.
- if(lamp<-.5){
+ if(lamp<-.5&&id>.5){
   if(id==2.){
    float dx=p.x-1.423;
    float pull=k*(.72+.085*sin((p.y-.91)*2.93));
@@ -460,7 +458,7 @@ void main(){
  if(glow>1.5){c=vec3(255.,246.,226.)/255.;}else if(glow>.5){
  c=vec3(1.,.82,.49)+vec3(.12,.11,.2)*grain;
  }else if(room>.5){
- float center=room>4.5?0.:(mod(room,2.)>.5?-1.423:1.423);
+ float center=room>4.5?0.:(mod(floor(room+.5),2.)>.5?-1.423:1.423);
  float y=p.y-(room>4.5?4.33:(room>2.5?2.38:.43));
  float halfW=room>4.5?1.775:1.41;
  float x=abs(p.x-center);
@@ -478,8 +476,8 @@ void main(){
  c+=vec3(.19,.116,.04)*pool*exp(-3.*abs(y));
  c+=vec3(.32,.162,.04)*exp(-6.*length(vec2(x-halfW*.58,y-1.42)))*smoothstep(.92,1.11,p.z);
  c+=vec3(.19,.085,.023)*exp(-3.*abs(y-1.45))*exp(-5.*abs(p.z+1.04));
- if(room==2.) c+=vec3(.24,.14,.082)*exp(-abs(p.z+.98));
- if(room==5.) c+=vec3(.48,.26,.09)*exp(-3.8*length(vec3(p.x+.71,y-1.05,p.z-.37)));
+ if(floor(room+.5)==2.) c+=vec3(.24,.14,.082)*exp(-abs(p.z+.98));
+ if(floor(room+.5)==5.) c+=vec3(.48,.26,.09)*exp(-3.8*length(vec3(p.x+.71,y-1.05,p.z-.37)));
 
  // Indirect warm light, timber grain and occlusion under the cornices.
  float timber=noise(vec2(p.x*4.+p.z*6.,p.y*180.+noise(p.xz*5.)*3.));
@@ -506,26 +504,30 @@ void main(){
  float radius=length(vec2(abs(p.x)-1.07,p.z-1.77-float(j)*.55));
  c+=vec3(.61,.267,.055)*exp(-4.3*radius);
  }
- c+=.05*(grain-.5);
+ c+=.018*(grain-.5);
  }else if(p.y<-.31){
- float a=smoothstep(-.696,-.31,p.y); c*=mix(vec3(.65,.809,1.12),vec3(1.),a)*(.954+.046*noise(p.xy*7.));c+=vec3(.024,.118,.156)*(1.-smoothstep(-1.76,-.781,p.y));
+
+ float snow=smoothstep(-1.42,-.18,p.y);
+ float wrap=exp(-3.4*abs(p.y+.591));
+ c=mix(c*vec3(.934,.813,.978),vec3(.753,.566,.763),.269*(1.-snow));
+ c+=vec3(.137,.095,.132)*wrap*(.46+.54*cos(.69*p.x));
  }else{c*=vec3(.76,.87,1.09)*(.89+.11*grain);}
  c=pow(max(c,vec3(0.)),vec3(1.14,1.11,1.045));
   if(room>.5){
-  float cx=room>4.5?0.:(mod(room,2.)>.5?-1.423:1.423);
+  float cx=room>4.5?0.:(mod(floor(room+.5),2.)>.5?-1.423:1.423);
   float y=p.y-(room>4.5?4.33:(room>2.5?2.38:.43));
   float x=p.x-cx;
   float light=focusLight;
   float l=length(vec3(abs(x)-(room>4.5?1.03:.818),y-1.35,p.z-.54));
   c+=light*(vec3(.095,.071,.038)+vec3(.57,.325,.122)/(1.+4.*l*l));
-  if(room==1.){
+  if(floor(room+.5)==1.){
    float d=length(vec3(x+.1,y-.92,p.z-.37));
    c+=vec3(.15,.45,.92)*light*exp(-2.75*d);
   }
-  if(room==2.){
+  if(floor(room+.5)==2.){
    c+=light*vec3(.24,.22,.2)*exp(-.94*abs(p.z+.97)-.6*abs(y-.93));
   }
-  if(room==5.&&p.y<6.12)c+=light*vec3(.83,.44,.1)*exp(-3.15*length(vec3(x+.71,y-1.,p.z-.37)));
+  if(floor(room+.5)==5.&&p.y<6.12)c+=light*vec3(.83,.44,.1)*exp(-3.15*length(vec3(x+.71,y-1.,p.z-.37)));
  }
  if(glow<.5){
   c=1.09*c/(1.+.14*c);

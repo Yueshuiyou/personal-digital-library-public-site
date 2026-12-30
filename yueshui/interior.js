@@ -641,7 +641,7 @@ void main(){
 }`)
 shader(gl.FRAGMENT_SHADER,`
 precision highp float;
-uniform float baking,houseLights,powerLevel,airFlow;uniform sampler2D depthMap,roomDepth;uniform float survey,pxPerMetre;uniform vec2 renderSize;varying vec3 geomNormal;
+uniform float baking,houseLights,powerLevel,airFlow;uniform sampler2D radiance;uniform float loaded;uniform sampler2D depthMap,roomDepth;uniform float survey,pxPerMetre;uniform vec2 renderSize;varying vec3 geomNormal;
 float shadeAt(vec3 p){
  vec2 uv=vec2(p.x+.51*p.y,p.z-.42*p.y)/8.+.5;
  if(any(greaterThan(abs(uv-.5),vec2(.49)))||p.y>2.7)return 0.;
@@ -683,9 +683,9 @@ void main(){
  float shadow=exp(-4.*pow(max(0.,abs(p.z-.42)-.22),2.))*f*(1.-smoothstep(.54,1.2,x));
  if(abs(y)<.028){
  float contact=0.;
- if(room==2.)contact=exp(-9.*pow(max(0.,x-1.30),2.)-10.*pow(max(0.,abs(p.z-.46)-.51),2.));
- if(room==3.)contact=exp(-25.*pow(max(0.,x-1.50),2.)-60.*((p.z+.68)*(p.z+.68)));
- if(room==1.||room==5.){
+ if(floor(room+.5)==2.)contact=exp(-9.*pow(max(0.,x-1.30),2.)-10.*pow(max(0.,abs(p.z-.46)-.51),2.));
+ if(floor(room+.5)==3.)contact=exp(-25.*pow(max(0.,x-1.50),2.)-60.*((p.z+.68)*(p.z+.68)));
+ if(floor(room+.5)==1.||floor(room+.5)==5.){
  contact=exp(-45.*pow(max(0.,abs(x-1.275)-.21),2.)-58.*((p.z+.78)*(p.z+.78)));
  contact+=.58*exp(-16.*((p.x-.52)*(p.x-.52))-18.*((p.z-.78)*(p.z-.78)));
  }
@@ -694,16 +694,16 @@ void main(){
  c*=vec3(.98,.96,1.)*(1.-occlusion-.09*shadow);
  c+=vec3(.45,.289,.11)/(1.+4.2*l*l);
  c+=vec3(.06,.035,.024)*smoothstep(-1.3,1.2,p.z);
- if(room==2.) c+=vec3(.14,.075,.045)*exp(-abs(p.z+.98));
+ if(floor(room+.5)==2.) c+=vec3(.14,.075,.045)*exp(-abs(p.z+.98));
  
  float floorLight=exp(-20.*abs(y))*exp(-2.*((p.z-.05)*(p.z-.05)));
  c+=vec3(.112,.068,.022)*floorLight*exp(-5.*((x-1.21)*(x-1.21)));
- if(room==2.){
+ if(floor(room+.5)==2.){
  c+=vec3(.18,.135,.092)*exp(-2.1*abs(p.z+1.))*exp(-.9*abs(y-1.05));
  c+=vec3(.19,.07,.018)*exp(-6.*abs(x-1.39))*exp(-3.*abs(y-1.72));
  }
- if(room==3. && x<1.13 && y<1.85)c+=vec3(.19,.1,.025)*exp(-19.*mod(1.84-y,.358))*smoothstep(.65,1.,-p.z);
- if(room==1.||room==5.)c+=vec3(.31,.17,.047)*exp(-5.*length(p-vec3(.807,1.02,-.232)));
+ if(floor(room+.5)==3. && x<1.13 && y<1.85)c+=vec3(.19,.1,.025)*exp(-19.*mod(1.84-y,.358))*smoothstep(.65,1.,-p.z);
+ if(floor(room+.5)==1.||floor(room+.5)==5.)c+=vec3(.31,.17,.047)*exp(-5.*length(p-vec3(.807,1.02,-.232)));
  c+=(grain-.5)*.003;
  c*=mix(vec3(1.),vec3(.81,.84,.9),shadeAt(p));
  c+=vec3(.065,.041,.02)*exp(-3.*abs(p.y-1.62))*exp(-3.*abs(x-1.19));
@@ -720,24 +720,24 @@ void main(){
  }else if(p.y<-.31){
  c*=vec3(.58,.79,.99)*(.78+.27*noise(p.xy*3.7));
  }else{c*=.9+.1*grain;}
-  if(room==1.&&p.z< -1.1145&&p.z> -1.136&&abs(p.x)<.96&&abs(p.y-1.396)<.41){
+  if(floor(room+.5)==1.&&p.z< -1.1145&&p.z> -1.136&&abs(p.x)<.96&&abs(p.y-1.396)<.41){
  c=mix(vec3(.21,.42,.66),vec3(.039,.102,.296),smoothstep(.98,1.84,p.y));
  c+=vec3(.12,.19,.31)*exp(-8.*length(p.xy-vec2(.55,1.6)));
  if(rgb.r>.52)c=vec3(.9,.96,1.);
  }
- if(room==1.){
+ if(floor(room+.5)==1.){
   vec3 v=vec3(max(abs(p.x)-.41,0.),p.y-1.12,p.z+.13);
   float desk=exp(-5.*dot(v,v));
   c*=1.-.12*desk;
   c+=vec3(.08,.27,.48)*desk*powerLevel;
   c+=vec3(.017,.064,.113)*powerLevel*exp(-2.*length(p-vec3(.28,.62,.44)));
- }else if(room==2.){
+ }else if(floor(room+.5)==2.){
   vec3 v=vec3(max(abs(p.x)-1.1,0.),max(abs(p.y-1.086)-.61,0.),p.z+1.);
   float reflected=1./(1.+2.26*dot(v,v));
   float rim=exp(-38.*abs(p.y-.656))*smoothstep(-.14,.0,p.z);
   c*=mix(vec3(.18,.125,.245),vec3(.88,.77,.87),houseLights);
   c+=powerLevel*(reflected*vec3(.49,.36,.29)+rim*vec3(.22,.137,.063));
- }else if(room==5.){
+ }else if(floor(room+.5)==5.){
   vec2 sun=vec2(p.x-.21-.17*airFlow,p.z+.34);
   c+=vec3(.07,.14,.23)*airFlow*exp(-1.8*dot(sun,sun));
  }
@@ -747,7 +747,7 @@ void main(){
  float outer=smoothstep(1.85,2.39,p.y);
  float slide=noise(p.xz*vec2(2.2,3.12));
  float micro=noise(p.xz*vec2(4.5,153.)+slide*4.);
- if(room==2.){
+ if(floor(room+.5)==2.){
   if(p.y<.027){
    float rug=abs(sin(31.4*p.x+17.*p.z)*sin(31.4*p.x-17.*p.z));
    c*=vec3(.58,.52,.63)*(.86+.09*rug+.1*grain);
@@ -765,7 +765,7 @@ void main(){
    c+=vec3(.165,.021,.04)*seat*(.14+.76*houseLights);
   }
  }else{
-  float lum=room==3.?1.345:1.22;
+  float lum=floor(room+.5)==3.?1.345:1.22;
   float cone=.095+max(0.,1.64-p.y)*.42;
   float spot=exp(-1.66*pow(abs(X-lum)/cone,2.))*(1.-smoothstep(1.56,1.74,p.y));
   float warm=exp(-2.25*length(vec2(X-lum,p.y-1.64)));
@@ -785,15 +785,15 @@ void main(){
    c+=vec3(.085,.162,.263)*beam*(.8+.3*micro)*smoothstep(-1.,.1,p.z);
    c*=1.-.5*smoothstep(.95,2.14,p.z);
   }
-  if(room==3.&&p.z<-.94&&X<1.116&&p.y<1.824){
+  if(floor(room+.5)==3.&&p.z<-.94&&X<1.116&&p.y<1.824){
    float light=exp(-8.*mod(1.804-p.y,.358));
    c*=.76+.24*light;
    c+=vec3(.331,.181,.052)*light*(1.-.59*pow(X/1.127,5.));
   }
-  if(room==4.&&p.z< -1.08&&X<.967&&p.y<1.821&&p.y>.32){
+  if(floor(room+.5)==4.&&p.z< -1.08&&X<.967&&p.y<1.821&&p.y>.32){
    c*=.946+.077*grain+.049*noise(p.xy*vec2(71.,98.));
   }
-  if(room==1.||room==5.){
+  if(floor(room+.5)==1.||floor(room+.5)==5.){
    if(p.z>-.585&&p.y>.037){
     c+=vec3(.294,.168,.048)*exp(-4.15*length(p-vec3(.807,.953,-.232)));
     c+=vec3(.08,.123,.172)*exp(-2.9*length(p-vec3(-.42,.748,.02)));
@@ -801,7 +801,7 @@ void main(){
    c*=1.-.09*exp(-19.*abs(p.y-.572));
   }
  }
- if(glow>.5)c=mix(c,vec3(1.05,.857,.548),room==2.?.66:.84);
+ if(glow>.5)c=mix(c,vec3(1.05,.857,.548),floor(room+.5)==2.?.66:.84);
  c+=.014*(grain-.5);
  // Screen-space contact shadows. Sample reconstructed points in the tangent hemisphere.
  vec2 st=gl_FragCoord.xy/renderSize;
@@ -829,7 +829,7 @@ void main(){
   float face=clamp(dot(eye,N),0.,1.);
   float fresnel=pow(1.-face,3.);
   vec3 lampPos=vec3(p.x<0.?-1.217:1.217,1.601,-.04);
-  if(room==2.)lampPos=vec3(sign(p.x)*1.736,1.511,-.938);
+  if(floor(room+.5)==2.)lampPos=vec3(sign(p.x)*1.736,1.511,-.938);
   vec3 warm=lampPos-p;
   float exposure=1./(.7+dot(warm,warm));
   vec3 L=normalize(warm);
@@ -838,10 +838,10 @@ void main(){
   float bounce=max(0.,dot(N,L));
   float glossy=pow(max(0.,dot(N,normalize(eye+L))),31.);
   float moongloss=pow(max(0.,dot(N,normalize(eye+cold))),15.);
-  float window=room==3.?.44:room==2.?powerLevel*.74:1.;
+  float window=floor(room+.5)==3.?.44:floor(room+.5)==2.?powerLevel*.74:1.;
   float fill=max(0.,dot(cold,N));
   float wrap=exp(-.72*p.x*p.x)*smoothstep(-1.1,-.35,p.z);
-  float velvet=smoothstep(.02,.06,p.z)*(room==2.?1.:0.);
+  float velvet=smoothstep(.02,.06,p.z)*(floor(room+.5)==2.?1.:0.);
   float wood=smoothstep(.034,.13,rgb.r-rgb.b);
   float waviness=noise(p.xy*vec2(4.,13.)+p.z*21.);
   float fiber=noise(vec2((p.x+p.z)*13.,p.y*191.+2.3*waviness+p.z*57.));
@@ -850,7 +850,7 @@ void main(){
   c+=vec3(1.,.578,.25)*exposure*(bounce*.126+glossy*.23)*houseLights;
   c+=vec3(.175,.371,.658)*wrap*(.35*fill+.38*moongloss+.13*fresnel)*window;
   c+=vec3(.292,.071,.079)*velvet*fresnel*houseLights;
-  if(room==1.||room==5.){
+  if(floor(room+.5)==1.||floor(room+.5)==5.){
    vec3 tableLamp=vec3(.807,1.036,-.232)-p;
    vec3 Lt=normalize(tableLamp);
    float cone=smoothstep(.3,.79,Lt.y);
@@ -871,20 +871,20 @@ void main(){
  }
 
   // Looking through the cabin window at the same blue hour.
- vec2 centerW=room==4.?vec2(-1.237,1.28):vec2(0.,1.396);
- vec2 sizeW=room==4.?vec2(.498,1.054):vec2(room==1.?1.92:1.55,.82);
+ vec2 centerW=floor(room+.5)==4.?vec2(-1.237,1.28):vec2(0.,1.396);
+ vec2 sizeW=floor(room+.5)==4.?vec2(.498,1.054):vec2(floor(room+.5)==1.?1.92:1.55,.82);
  vec2 uv=(p.xy-centerW)/sizeW+.5;
- if(room!=2.&&room!=3.&&p.z< -1.1145&&p.z> -1.136&&uv.x>0.&&uv.y>0.&&uv.x<1.&&uv.y<1.){
+ if(floor(room+.5)!=2.&&floor(room+.5)!=3.&&p.z< -1.1145&&p.z> -1.136&&uv.x>0.&&uv.y>0.&&uv.x<1.&&uv.y<1.){
   vec2 v=(p.xy-centerW)/sizeW.y;
-  float xx=v.x+(room==4.?-.83:0.);
-  vec3 skyColor=mix(vec3(.355,.601,.819),vec3(.027,.073,.187),smoothstep(.15,1.,uv.y));
+  float xx=v.x+(floor(room+.5)==4.?-.83:0.);
+  vec3 skyColor=mix(vec3(.812,.447,.452),vec3(.083,.048,.218),smoothstep(.15,1.,uv.y));
   float aurora=.245+.113*sin(4.78*xx)+.033*noise(vec2(xx*8.,.47));
   skyColor+=vec3(.018,.192,.167)*exp(-11.*abs(aurora-v.y))*(.51+.52*noise(vec2(134.*xx,2.)));
   vec2 seed=v*32.;
   skyColor+=vec3(.82,.95,1.)*step(.836,hash(floor(seed)))*exp(-160.*dot(fract(seed)-.5,fract(seed)-.5));
-  float moon=length(v-vec2(room==4.?.046:.407,.271));
-  skyColor+=vec3(.39,.415,.43)*exp(-9.*moon);
-  skyColor=mix(skyColor,vec3(1.,.95,.818),1.-smoothstep(.068,.074,moon));
+  float moon=length(v-vec2(floor(room+.5)==4.?.046:.407,.271));
+  skyColor+=vec3(.226,.096,.146)*exp(-9.*moon);
+  skyColor=mix(skyColor,vec3(.926,.818,.743),1.-smoothstep(.034,.039,moon));
   for(int l=0;l<3;l++){
    float k=float(l),u=xx+k*7.61;
    float ridge=.25-.093*k+.27*noise(vec2(4.*u,13.))+.09*noise(vec2(12.*u,.1))+.043*noise(vec2(31.*u,1.4))+.012*noise(vec2(174.*u,1.));
@@ -905,6 +905,27 @@ void main(){
   c+=vec3(.18,.123,.057)*exp(-48.*abs(uv.x-.93+.121*uv.y));
   c+=vec3(.08,.18,.227)*exp(-6.*abs(aurora-v.y));
  }
+ // Project the offline indirect light solution. Preserve dynamic window glass, lamp spill and screen bounce.
+ vec2 filmPos=vec2(.5+p.x/6.24,.5-((p.y-.99)*.963770897-p.z*.266731437)/2.88);
+ vec3 baked=texture2D(radiance,filmPos).rgb;
+ float border=1.-smoothstep(.456,.5,max(abs(filmPos.x-.5),abs(filmPos.y-.5)));
+ float valid=loaded*border;
+ if(floor(room+.5)!=2.&&floor(room+.5)!=3.&&p.z< -1.1145&&p.z> -1.136&&uv.x>0.&&uv.y>0.&&uv.x<1.&&uv.y<1.){
+  float haze=exp(-10.*abs(uv.y-.397));
+  c=c*vec3(.843,.748,.991)+vec3(.334,.123,.092)*haze;
+  valid=0.;
+ }
+ if(floor(room+.5)==2.){
+  float pool=exp(-1.23*abs(p.z+.724))*exp(-.541*p.x*p.x);
+  baked*=mix(vec3(.437,.411,.686),vec3(1.),houseLights);
+  baked+=vec3(.59,.39,.252)*pool*powerLevel*(.137+.83*pow(max(0.,N.y),2.));
+ }
+ if(floor(room+.5)==1.)baked+=vec3(.061,.189,.332)*exp(-3.83*length(p-vec3(.01,.911,-.11)))*powerLevel;
+ if(floor(room+.5)==5.)baked+=vec3(.072,.129,.157)*exp(-1.52*length(p-vec3(.12,.79,-.131)))*airFlow;
+ vec3 dusk=mix(vec3(.98,.924,.96),vec3(1.08,1.017,1.034),smoothstep(.085,.75,baked.g));
+ baked*=dusk;
+ baked+=.014*(grain-.5);
+ c=mix(c,baked,valid);
  c=max(vec3(0.),c);
  c=pow(c,vec3(1.096,1.095,1.055));
  gl_FragColor=vec4(c,1.);
@@ -919,7 +940,26 @@ const U=n=>gl.getUniformLocation(prog,n)
 gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(roomNormals),gl.STATIC_DRAW)
  const normalSlot=gl.getAttribLocation(prog,'normal')
  gl.enableVertexAttribArray(normalSlot);gl.vertexAttribPointer(normalSlot,3,gl.FLOAT,false,12,0)
- // Bake directional shadows once for this fixed room.
+ // Cycles surface radiance from this locked camera. Projection is independent of screen DPI and dolly.
+const baked=gl.createTexture()
+gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,baked)
+gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array([0,0,0,255]))
+gl.uniform1i(U('radiance'),2)
+gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR)
+gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR)
+for(const p of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,p,gl.CLAMP_TO_EDGE)
+const capture=new Image()
+capture.onload=()=>{
+ if(gl.isContextLost())return
+ gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,baked)
+ gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,capture)
+ gl.uniform1f(U('loaded'),1);gl.activeTexture(gl.TEXTURE0)
+ update()
+}
+capture.src='./evening-'+key+'.webp?v=dusk53'
+gl.activeTexture(gl.TEXTURE0)
+
+// Bake directional shadows once for this fixed room.
 const tex=gl.createTexture(),fb=gl.createFramebuffer(),rb=gl.createRenderbuffer()
 gl.bindTexture(gl.TEXTURE_2D,tex)
 gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1024,1024,0,gl.RGBA,gl.UNSIGNED_BYTE,null)
