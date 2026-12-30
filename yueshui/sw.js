@@ -2,12 +2,14 @@
 const base=self.registration.scope
 const url=f=>new URL(f,base).href
 const prefix='yueshui:'+base+':'
-const version=prefix+'velvet-54'
+const version=prefix+'tide-55'
 const index=url('../public-records.json')
 const shell=['index.html','shelf.html','article.js','rooms.js','interior.js','house.js','atlas.css','studio.css','rooms.css','winter.css','lake.css','portrait.jpg','journal.js','shelf.js','vista.js','offline.js',...["evening-anime.webp","evening-movie.webp","evening-manga.webp","evening-archive.webp","evening-reading.webp"]].map(url)
 const publicPhotos=items=>[...new Set((JSON.stringify(items).match(/\/images\/[a-zA-Z0-9_.-]+\.(?:png|webp|avif|gif|jpe?g)/gi)||[]).map(p=>url('.'+p)))]
 async function download(key){
- const r=await fetch(key,{cache:'no-cache',credentials:'omit',signal:AbortSignal.timeout(24000)})
+ const asset=new URL(key)
+ if(shell.includes(key))asset.searchParams.set('build','tide55')
+ const r=await fetch(asset.href,{cache:'no-cache',credentials:'omit',signal:AbortSignal.timeout(24000)})
  if(!r.ok||r.redirected)throw Error('资源无法下载')
  return r
 }
@@ -36,8 +38,10 @@ self.addEventListener('install',e=>e.waitUntil((async()=>{
  await self.skipWaiting()
 })()))
 self.addEventListener('activate',e=>e.waitUntil((async()=>{
- for(const name of await caches.keys())if(name.startsWith(prefix)&&name!==version)await caches.delete(name)
+ const old=(await caches.keys()).filter(n=>n.startsWith(prefix)&&n!==version)
  await self.clients.claim()
+ await Promise.all(old.map(n=>caches.delete(n)))
+
 })()))
 self.addEventListener('message',e=>{
  if(e.data!=='check')return
@@ -70,10 +74,22 @@ self.addEventListener('fetch',e=>{
   e.waitUntil(p.then(x=>x.job).catch(()=>notify(-1)))
   return
  }
- const file=key===base?url('index.html'):key
+ // Old readers used pathname-only caching. The direct link has unique paths on its first visit.
+ const alias=new Map([['tide55.html','index.html'],['vista.55.js','vista.js'],['feed.55.js','journal.js'],['lake.55.css','lake.css']].map(([a,b])=>[url(a),url(b)]))
+ const file=alias.get(key)||(key===base?url('index.html'):key)
  if(!shell.includes(file)&&!file.startsWith(url('images/')))return
  e.respondWith((async()=>{
   const cache=await caches.open(version)
-  return (await cache.match(file))||fetch(e.request)
+  const saved=await cache.match(file)
+  if(!saved)return fetch(e.request)
+  // Do not let an earlier offline build shadow a newer versioned resource.
+  const v=u.searchParams.get('v')
+  if(v && !['tide55','dusk53','lake42','42','wire2','velvet54'].includes(v)){
+   try{
+    const live=await fetch(e.request,{cache:'no-cache',signal:AbortSignal.timeout(3800)})
+    if(live.ok)return live
+   }catch{}
+  }
+  return saved
  })())
 })

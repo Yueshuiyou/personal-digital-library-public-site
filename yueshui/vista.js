@@ -345,7 +345,7 @@ void main(){
   moonlight+=.082*opal*veil*smoothstep(.023,.11,abs(slope.x-slope.y));
   moonlight+=shimmer*light*.9;
   float reflection=.0204+.9796*pow(1.-clamp(dot(normal,-dir),0.,1.),4.);
-  vec2 offset=slope*vec2(.35/aspect,.76)*smoothstep(-.01,.14,screenY);
+  vec2 offset=slope*vec2(.291/aspect,.628)*smoothstep(-.01,.14,screenY);
   vec3 reflected=texture2D(mirrorMap,clamp(uv+offset,.001,.999)).rgb;
   float foam=1.-smoothstep(.0,.16,edge+1.45*slope.x);
   
@@ -382,7 +382,8 @@ void main(){
   float ribbon=sin(pos.y*4.9+pos.x*.7-2.12*t+warp*2.5)+sin(pos.x*2.4-t+3.*slope.x);
   float ridge=1.-smoothstep(.01,.086,abs(ribbon-.47));
   water+=mix(vec3(.15,.745,.911),vec3(.427,.218,.846),veil)*ridge*thick*ray2*.25;
-  water+=moonlight*vec3(.53,.239,.181);
+  water+=moonlight*vec3(.593,.319,.238);
+  water+=vec3(.091,.086,.234)*lace*thick*(.56+.44*veil);
   for(int n=0;n<3;n++){
    vec4 fish=spirit[n];
    vec2 delta=pos-fish.xz;
@@ -407,7 +408,20 @@ void main(){
  ribbons+=strand(vec3(11.540,0.795,19.737),view,slope);
  ribbons+=strand(vec3(12.770,0.787,17.214),view,slope);
  water+=vec3(.55,.261,.09)*ribbons*(.19+.47*smoothstep(-.03,.037,slope.y));
- water=mix(water*.59,water,smoothstep(.0,.85,edge));water+=vec3(.096,.16,.17)*foam;
+   // Cool transmission through blue water with warmer light only in the lantern reflections.
+  float luminance=dot(max(vec3(0.),water),vec3(.267,.61,.123));
+  float poolDepth=smoothstep(.071,.589,screenY);
+  vec3 azurite=mix(vec3(.016,.204,.488),vec3(.002,.066,.251),poolDepth);
+  vec3 skyLight=vec3(.09,.438,.819)*luminance+.139*vec3(.081,.435,.946)*lace*thick;
+  float sunSpark=smoothstep(.552,1.19,luminance);
+  float source=smoothstep(.72,.969,reflected.r)*smoothstep(.518,.81,reflected.g);
+  float highlight=max(.69*sunSpark,source*.79);
+  vec3 clearBlue=azurite+skyLight+vec3(.328,.324,.22)*max(0.,luminance-.431);
+  clearBlue+=vec3(.042,.103,.154)*sin(.341*pos.x-.288*pos.y+.27*t)*(.21+.54*ray2);
+  clearBlue+=vec3(.24,.325,.416)*shimmer*(.33+road)+vec3(.079,.256,.342)*ridge*thick;
+  water=mix(clearBlue,water,highlight)+vec3(.311,.278,.247)*sunSpark;
+
+  water=mix(water*.59,water,smoothstep(.0,.85,edge));water+=vec3(.096,.16,.17)*foam;
   c=mix(c,water,smoothstep(-.08,.032,edge));
  }
  gl_FragColor=vec4(c+.009*(N(gl_FragCoord.xy)-.5),1.);
@@ -754,13 +768,13 @@ const prisms=program(`
  attribute vec3 pt,coord;
  attribute vec4 tint;
  uniform vec4 cam;
- uniform float aspect;
+ uniform float aspect,submerged;
  varying vec3 edge;
  varying vec4 color;
  varying float depth;
  void main(){
   vec3 p=pt-cam.xyz;
-  gl_Position=vec4(p.x*2.05/aspect,p.y*2.05+(cam.w*2.-1.)*p.z,p.z*.995-1.08,p.z);
+  gl_Position=vec4(p.x*2.05/aspect,p.y*2.05+(cam.w*2.-1.)*p.z,mix(p.z*.995-1.08,p.z*.997-.89,submerged),p.z);
   edge=coord;color=tint;depth=p.z;
  }`,(deriv?'#extension GL_OES_standard_derivatives : enable\n':'')+`
  precision highp float;
@@ -769,10 +783,10 @@ const prisms=program(`
  varying float depth;
  uniform sampler2D scenery;
  uniform vec2 res;
- uniform float t;
+ uniform float t,submerged;
  void main(){
   vec2 st=gl_FragCoord.xy/res;
-  vec4 back=texture2D(scenery,st);
+  vec4 back=submerged>.5?vec4(.081,.19,.352,1.):texture2D(scenery,st);
   if(back.a<.994&&back.a*48.<depth-.12)discard;
   vec3 w=`+(deriv?'max(fwidth(edge),vec3(.0001))':'vec3(.066)')+`;
   vec3 bary=edge/w;
@@ -865,7 +879,7 @@ function flight(i,t){
  while(trail.length&&trail[0][3]<t-.96)trail.shift()
  fishSpots[i]=[fx,fy,size*1.025/depth,fluke,y,jump,t]
 
- gemFish(i,pos,size*1.06,yaw,pitch,.12*sin(fluke*.37),fluke,(.32+.68*ease((y+.24)*3.91))*ease((travel-.26)*2.23))
+ gemFish(i,pos,size*1.06,yaw,pitch,.12*sin(fluke*.37),fluke,(.524+.476*ease((y+.24)*3.91))*ease((travel-.26)*2.23))
 }
 // Both the shoal and its long dust stream use the same spatial spline.
 const runes=Array.from({length:648},()=>[chance(),chance(),chance(),chance()])
@@ -909,7 +923,13 @@ function skySwim(){
 }
 function drawFish(){
  skySwim()
- use(prisms);sampler(prisms,'scenery',1,land.tex);gl.uniform2f(prisms.u('res'),canvas.width,canvas.height)
+ drawPrisms(false)
+}
+function drawPrisms(deep){
+ use(prisms)
+ gl.uniform1f(prisms.u('submerged'),deep?1:0)
+ if(deep)gl.uniform4fv(prisms.u('cam'),eye)
+ sampler(prisms,'scenery',1,land.tex);gl.uniform2f(prisms.u('res'),canvas.width,canvas.height)
  gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.enable(gl.DEPTH_TEST)
  gl.bindBuffer(gl.ARRAY_BUFFER,prismBuf);gl.bufferSubData(gl.ARRAY_BUFFER,0,prismData.subarray(0,vi))
  attribute(prisms,'pt',3,10,0);attribute(prisms,'coord',3,10,3);attribute(prisms,'tint',4,10,6)
@@ -918,7 +938,7 @@ function drawFish(){
 }
 function plume(w,h){
  g.save()
- const alpha=1-ease(dive*2.61)
+ const alpha=1
  for(const [x,y,z,s,id,a]of signals){
   const m=h*1.025/(z-cam[2])
   g.globalAlpha=alpha*a
@@ -926,12 +946,12 @@ function plume(w,h){
   // Fine phosphorescent trail receding from the sweeping tail.
   const X=w*.5+(x-cam[0])*m,Y=h*(1-cam[3])+(cam[1]-y)*m
   const side=x<cam[0]?-1:1
-  for(let i=0;i<88;i++){
+  for(let i=0;i<114;i++){
    const [l,v,c,q]=runes[i+id*93],b=(time*.346+l)%1
    const xx=X-side*m*s*(.442+1.359*b+.19*q)
    const yy=Y+m*s*(.085+.247*b+.092*sin(4.*b+time*.879)+(.067+.342*b)*(2*c-1))
    g.globalAlpha=alpha*a*(1.-b)*(.53+.4*sin(time*2.35+v*23.))
-   const radius=min(1.618,.0126*m*s)*(.543+.87*q)
+   const radius=min(1.618,.0126*m*s)*(.675+1.12*q)
    g.fillStyle=id===0?'#95dbff':id===1?'#ffd39d':'#ffacf3';g.fillRect(xx,yy,radius,radius)
    if(i%8===0)glow(xx,yy,radius*4.8,'164,212,255',.438)
   }
@@ -1033,44 +1053,63 @@ const deepScene=program(`
   float caustic=pow(max(0.,1.-abs(lattice-.473)*4.6),3.);
   float cloud=texture2D(noiseTex,(st*.28+t*.06)/256.).a;
   vec3 albedo=c*(.63+cloud+.17*texture2D(noiseTex,st*.41).r);
-  albedo+=vec3(.091,.45,.39)*caustic*cloud*(.44+3.76*c.g);
+  albedo+=vec3(.102,.356,.775)*caustic*cloud*(.44+3.76*c.g);
   float mist=1.-exp(-.093*depth);
-  vec3 fog=mix(vec3(.001,.033,.084),vec3(.015,.246,.294),smoothstep(-5.2,-1.63,p.y));
-  gl_FragColor=vec4(mix(albedo,fog,mist),1.);
+  vec3 fog=mix(vec3(.006,.062,.194),vec3(.019,.213,.489),smoothstep(-5.2,-1.63,p.y));
+  gl_FragColor=vec4(mix(albedo*vec3(.54,.623,1.582)+vec3(.004,.025,.106),fog,mist),1.);
  }`)
 const dome=program(VS,uniforms+`
  uniform vec4 eye;
  void main(){
   float up=uv.y-eye.w;
   vec2 p=vec2((uv.x-.5)*aspect,up);
-  vec3 c=mix(vec3(.002,.038,.094),vec3(.021,.309,.376),smoothstep(-.25,.48,up));
+  vec3 c=mix(vec3(.002,.066,.211),vec3(.014,.221,.542),smoothstep(-.25,.48,up));
   vec2 surf=eye.xz+vec2(p.x,1.)*(-eye.y)/max(.025,up);
   float wave=fbm(surf*vec2(1.3,1.16)+vec2(t*.24,-t*.33));
-  float d=length(vec2(p.x-.13,p.y-.51));
-  c+=smoothstep(.04,.27,up)*(.13+pow(wave,4.)*3.2)*vec3(.17,.65,.82);
-  c+=vec3(.37,1.,1.)*exp(-5.*d)*(.44+.86*wave);
+  float d=length(vec2(p.x+.067,p.y-.496));
+  c+=smoothstep(.04,.27,up)*(.13+pow(wave,4.)*3.2)*vec3(.032,.392,.868);
+  c+=vec3(.31,.666,1.)*exp(-5.*d)*(.34+.815*wave);
+  float shimmer=smoothstep(.24,.49,up);
+  vec2 tiles=surf*vec2(.837,.629)+.58*wave;
+  float sparks=N(floor(tiles));
+  vec2 th=fract(tiles)-.5;
+  c+=vec3(.528,.807,.985)*shimmer*smoothstep(.739,.901,sparks)*exp(-35.*dot(th,th));
+  c+=vec3(.058,.208,.437)*shimmer*(1.-smoothstep(.032,.082,abs(wave-.46)));
   gl_FragColor=vec4(c,1.);
  }`)
+// Orthographic page motion between two fixed perspective views.
+// The horizon and the lakebed keep their scale throughout native scroll.
+const layer=target()
 const veil=program(VS,uniforms+`
- uniform sampler2D abyss;
+ uniform sampler2D abyss,surfaceFrame;
  uniform float dive;
  void main(){
-  vec2 p=vec2((uv.x-.5)*aspect,uv.y);
-  float k=(p.x-.162)/(1.28-p.y);
-  float ray=.65*N(vec2(33.*k+t*.51,1.4))+.35*N(vec2(k*133.+t*.76,3.));
-  float beam=pow(ray,3.)*exp(-.94*abs(k))*(.16+uv.y*uv.y);
-  float edge=uv.y-dive*1.35+.128+.044*sin(10.*p.x-t*2.4)+.026*sin(p.x*31.+t*3.);
-  vec2 drift=texture2D(noiseTex,uv*.26+vec2(0.,-.008*t)).rg-.5;
-  vec3 c=texture2D(abyss,clamp(uv+drift*(.0018+.052*exp(-19.*abs(edge))),.001,.999)).rgb;
-  c+=vec3(.195,.691,.88)*beam;
-  c+=vec3(.23,.58,.67)*exp(-27.*abs(edge));
-  c*=1.-.41*pow(length(uv-.5)*1.22,2.);
-  c+=.012*(N(gl_FragCoord.xy)-.5);
-  gl_FragColor=vec4(c,1.-smoothstep(-.052,.057,edge));
+  float boundary=uv.y-dive;
+  if(boundary>.038) {
+   gl_FragColor=texture2D(surfaceFrame,vec2(uv.x,boundary));
+   return;
+  }
+  vec2 q=vec2(uv.x,min(.9998,1.+boundary));
+  vec2 p=vec2((q.x-.5)*aspect,q.y);
+  float k=(p.x+.067)/(1.28-p.y);
+  float ray=.56*N(vec2(31.*k+t*.32,1.4))+.29*N(vec2(k*134.+t*.69,3.))+.15*N(vec2(8.*k+t*.11,2.));
+  float beam=pow(ray,3.)*exp(-.87*abs(k))*(.16+q.y*q.y);
+  vec2 drift=texture2D(noiseTex,q*.26+vec2(0.,-.005*t)).rg-.5;
+  vec3 c=texture2D(abyss,clamp(q+drift*.0018,.001,.999)).rgb;
+  c+=mix(vec3(.118,.456,.99),vec3(.414,.763,1.),.55+.43*cos(k*5.))*beam;
+  c*=1.-.46*pow(length(q-.5)*1.22,2.);
+  c+=.01*(N(gl_FragCoord.xy)-.5);
+  if(boundary>-.048&&dive<.9999){
+   vec3 lake=texture2D(surfaceFrame,vec2(uv.x,max(.0001,boundary))).rgb;
+   float crossfade=smoothstep(-.048,.038,boundary);
+   c=mix(c,lake,mix(step(0.,boundary),crossfade,smoothstep(0.,.07,min(dive,1.-dive))));
+  }
+  gl_FragColor=vec4(c,1.);
  }`)
+
 const eye=new Float32Array(4)
 function descend(){
- eye.set([.43+.29*sin(dive*3.+run),-.24-3.16*ease(dive),7.86+1.18*dive+run*.75,.69-.225*dive])
+ eye.set([.43,-3.4,9.04,.465])
  gl.bindFramebuffer(gl.FRAMEBUFFER,deepTarget.fbo)
  gl.clear(gl.DEPTH_BUFFER_BIT|gl.COLOR_BUFFER_BIT)
  use(dome);gl.uniform4fv(dome.u('eye'),eye);quad(dome)
@@ -1083,54 +1122,34 @@ function descend(){
  school()
  gl.bindFramebuffer(gl.FRAMEBUFFER,null)
  gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA)
- use(veil);gl.uniform1f(veil.u('dive'),dive);sampler(veil,'abyss',1,deepTarget.tex);quad(veil)
+ use(veil);gl.uniform1f(veil.u('dive'),dive);sampler(veil,'abyss',1,deepTarget.tex);sampler(veil,'surfaceFrame',2,layer.tex);quad(veil)
  gl.disable(gl.BLEND)
 }
-// Small fish are animated about local spines, with tail strokes led by the head.
-const shoal=program(`
- attribute vec3 form,origin;
- attribute vec2 id;
- uniform vec4 eye;
- uniform float t,aspect;
- varying float band,distanceZ,brightness,schoolNo;
- void main(){
-  float side=id.y>0.?1.:-1.;
-  float phase=origin.x*4.3+origin.z;
-  float u=mod(origin.x+t*(.37+.13*abs(id.y)),24.)-12.;
-  vec3 v=vec3(side*u,origin.y+.16*sin(t*.62+phase)+.46*cos(u*.48),origin.z+1.06*sin(.38*t+phase));
-  v.x+=form.x*id.x*side;
-  v.y+=form.y*id.x;
-  v.z+=(form.z+.22*sin(phase+7.*t+form.x*6.)*(.36-form.x))*id.x;
-  vec3 q=v-eye.xyz;
-  gl_Position=vec4(q.x*2.05/aspect,q.y*2.05+(eye.w*2.-1.)*q.z,q.z*.997-.89,q.z);
-  band=form.y;distanceZ=q.z;brightness=.48+.34*sin(phase+t);schoolNo=id.y;
- }`,`
- precision mediump float;
- varying float band,distanceZ,brightness,schoolNo;
- void main(){
-  vec3 light=schoolNo>0.?vec3(.195,.95,1.):vec3(1.,.737,.347);
-  float edge=1.-smoothstep(.0,.044,abs(band-.032));
-  vec3 c=light*(.34+edge*.57+brightness*.32);
-  gl_FragColor=vec4(mix(c,vec3(.015,.19,.253),smoothstep(2.,15.,distanceZ)*.84),1.);
- }`)
-const shoals=[]
-for(let j=0;j<126;j++){
- const mark=j<82?1:-1
- const center=[24*random(),(j<82?-2.15:-1.32)+(random()-.5)*.912,11.22+7.*random(),.127+.363*random()**3,mark]
- const point=(u,v)=>[.439*cos(u),.12*sin(u)*cos(v),.091*sin(u)*sin(v),...center]
- for(let i=0;i<7;i++)for(let k=0;k<6;k++){
-  const a=PI*i/7,b=PI*(i+1)/7,r=k*PI/3,s=r+PI/3
-  shoals.push(...point(a,r),...point(b,r),...point(a,s),...point(b,r),...point(b,s),...point(a,s))
- }
- for(const s of [-1,1])shoals.push(-.33,0,0,...center,-.718,.191*s,0,...center,-.563,0,0,...center)
-}
-const shoalBuffer=buffer(new Float32Array(shoals)),shoalCount=shoals.length/8
-shoals.length=0
+
+// Fish pass behind the cover grid. They share their faceted geometry with the fish over the water.
 function school(){
- use(shoal);gl.uniform4fv(shoal.u('eye'),eye)
- gl.bindBuffer(gl.ARRAY_BUFFER,shoalBuffer);attribute(shoal,'form',3,8,0);attribute(shoal,'origin',3,8,3);attribute(shoal,'id',2,8,6)
- gl.enable(gl.DEPTH_TEST);gl.drawArrays(gl.TRIANGLES,0,shoalCount);gl.disable(gl.DEPTH_TEST)
+ vi=0
+ const narrow=min(1,.27+aspect*.61)
+ for(let j=0;j<41;j++){
+  const [u,v,w,r]=runes[110+j]
+  const front=j<5,side=j%5===3||j%5===4?-1:1
+  const z=front?14.+j*.612+.47*sin(.48*time+j):16.1+6.23*w+.73*sin(.26*time+v*23)
+  const depth=z-eye[2]
+  const pace=front?.047:.024+r*.018
+  const progress=((front?[.137,.815,.402,.207,.664][j]:u)+pace*time)%1
+  const arc=side*(progress-.5)*1.32
+  const x=eye[0]+arc*depth*aspect/1.025
+  const size=(front?[.665,.582,.354,.454,.582][j]:.156+.219*u)*narrow
+  const crest=front?.438+.023*sin(5.*arc+.307*time+j*1.49):.275+.104*v+.12*sin(arc*4.1+.42*time+w)
+  const y=eye[1]+depth*crest/1.025
+  const yaw=(side>0?0:PI)+.26*cos(time*.45+r*29.)
+  const pitch=.159*cos(5*arc+time*.307+j*1.49)
+  if(abs(arc)>.51+size/(depth*aspect))continue
+  gemFish(j%3,[x,y,z],size,yaw,pitch,.133*sin(.5*time+j),time*2.72+v*32.,front?.952:.408)
+ }
+ drawPrisms(true)
 }
+
 // SI frame. The collision atlas uses the same terrain and bough transforms as the draw calls.
 const roof=new Float32Array(481*241)
 roof.fill(-40)
@@ -1428,10 +1447,10 @@ function weather(){
  const w=beam.width,h=beam.height
  g.clearRect(0,0,w,h);g.globalAlpha=1;g.globalCompositeOperation='lighter'
  if(dive>0){
-  g.globalAlpha=dive;bubbles(w,h);g.globalAlpha=1
+  g.save();g.translate(0,(1-dive)*h);bubbles(w,h);g.restore()
  }
- if(dive>.64)return
- g.globalAlpha=1-ease(dive*1.56)
+ if(dive>=1)return
+ g.translate(0,-dive*h);g.globalAlpha=1
  specks(w,h);papers(w,h);plume(w,h)
  if(travel<.24)return
  for(let i=0;i<3;i++){
@@ -1508,7 +1527,7 @@ function resize(){
  const w=canvas.width=Math.floor(W*d),h=canvas.height=Math.floor(H*d)
  beam.width=W;beam.height=H
  gl.activeTexture(gl.TEXTURE0)
- land.resize(w,h);reflection.resize(w,h);deepTarget.resize(w,h);gl.viewport(0,0,w,h)
+ land.resize(w,h);reflection.resize(w,h);deepTarget.resize(w,h);layer.resize(w,h);gl.viewport(0,0,w,h)
  invalid=true
 }
 
@@ -1529,19 +1548,20 @@ function frame(ms){
  const el=document.querySelector('#waterside')
  const journal=document.querySelector('#journal')
  const next=Math.round(ease(scrollY/max(1,el.offsetTop))*128)/128
- const underwater=ease((scrollY-el.offsetTop)/max(1,journal.offsetTop-el.offsetTop))
+ const underwater=clamp((scrollY-el.offsetTop)/max(1,journal.offsetTop-el.offsetTop))
  const glide=clamp((scrollY-journal.offsetTop)/max(1,journal.clientHeight-H))
- if(ms-prev<(underwater>=1?42:30)||(!invalid&&paused&&next===travel&&underwater===dive&&run===glide))return
+ if((underwater===dive&&ms-prev<(underwater>=1?42:30))||(!invalid&&paused&&next===travel&&underwater===dive&&run===glide))return
  if(!paused&&lastTime>=0)time+=min(.12,(ms-lastTime)/1000)*(reduced?.73:1);lastTime=prev=ms
  if(invalid||travel!==next||underwater!==dive||glide!==run){
+  const viewChanged=invalid||travel!==next||dive<0||(dive>=1&&underwater<1)
   travel=next;invalid=false;dive=underwater;run=glide
-  cam.set([-.95+travel*1.87-.656*sin(travel*PI),5.84-travel*4.18-1.509*ease(dive*1.66),travel*5.6+2.12*dive,.325+.221*travel+.217*dive])
+  cam.set([-.95+travel*1.87-.656*sin(travel*PI),5.84-travel*4.18,travel*5.6,.325+.221*travel])
   aperture.style.opacity=1-travel
-  if(dive<.999){background(land,1);background(reflection,-1)}
+  if(viewChanged&&dive<1){background(land,1);background(reflection,-1)}
  }
- gl.bindFramebuffer(gl.FRAMEBUFFER,null)
+ gl.bindFramebuffer(gl.FRAMEBUFFER,dive>0&&dive<1?layer.fbo:null)
  gl.clear(gl.DEPTH_BUFFER_BIT|gl.COLOR_BUFFER_BIT)
- if(dive<.999){
+ if(dive<1){
   vi=0;ii=0
   for(let i=2;i>=0;i--)flight(i,time)
   for(let i=0;i<3;i++){const s=splashAt[i];if(s)splashXY.set([s[0],s[1]],i*2)}
@@ -1550,11 +1570,11 @@ function frame(ms){
   snowfall()
  }
  if(dive>0)descend()
- weather()
+ g.save();weather();g.restore()
 }
 function disturb(e){
  if(paused||travel<.5||e.target.closest('a,button,dialog'))return
- const x=e.clientX/W,y=e.clientY/H
+ const x=e.clientX/W,y=e.clientY/H+dive
  if(y<1-cam[3]+.12)return
  const z=cam[1]*1.025/(cam[3]-1+y)
  surge=time;ripple=[cam[0]+(x-.5)*aspect*z/1.025,z+cam[2]]
