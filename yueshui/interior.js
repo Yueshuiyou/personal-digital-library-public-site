@@ -584,14 +584,14 @@ let powerLevel=0, houseLights=1, lens=1, airFlow=0, frame=0, baseUnit=0
 function playback(on,instant=false){
  cancelAnimationFrame(frame)
  const start=performance.now(),from=powerLevel,lights=houseLights,scale=lens,wind=airFlow
- const duration=room===2?(on?3260:1580):pc?(on?1560:420):880
+ const duration=room===2?(on?3210:2570):pc?(on?1560:420):880
  const smooth=(t,a,b)=>{const k=Math.max(0,Math.min(1,(t-a)/(b-a)));return k*k*(3-2*k)}
  function step(ms){
-  const t=instant||!gl?1:Math.min(1,Math.max(0,(ms-start)/duration))
+  const t=instant||!gl||(room===2&&reduced)?1:Math.min(1,Math.max(0,(ms-start)/duration))
   const curve=smooth(t,0,1)
-  const beam=on?smooth(t,pc?.42:.49,pc?.85:.84):curve
+  const beam=room===2?(on?smooth(t,.273,.749):smooth(t,.062,.533)):on?smooth(t,pc?.42:.49,pc?.85:.84):curve
   powerLevel=from+((on?1:0)-from)*beam
-  if(on&&room===2)powerLevel+=.36*Math.sin(Math.PI*smooth(t,.6,1))
+  if(on&&room===2)powerLevel+=.094*Math.sin(Math.PI*smooth(t,.46,.81))
   if(room===2){
    houseLights=lights+((on?.27:1)-lights)*smooth(t,0,.45)
    lens=reduced?1:scale+((on?1.116:1)-scale)*curve

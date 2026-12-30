@@ -62,101 +62,233 @@ function startMonitor(room, power, open) {
  })
  if (new URLSearchParams(location.search).has('desktop')) ready()
 }
-// Two independent cloth meshes. Top carriers slide first, the bottom hem follows.
-function fabric(button){
- const sheet=el('canvas','velvet-3d')
- const g=sheet.getContext('webgl',{alpha:true,antialias:true})
- if(!g)return ()=>{}
- try {
-  const program=g.createProgram()
-  function shader(kind,src){
-   const sh=g.createShader(kind);g.shaderSource(sh,src);g.compileShader(sh)
-   if(!g.getShaderParameter(sh,g.COMPILE_STATUS))throw Error(g.getShaderInfoLog(sh))
-   g.attachShader(program,sh)
+// The rail pulls at the header. Each lower strip follows under inertia with a damped delay.
+function fabric(button) {
+ const sheet=el('canvas','velvet-3d'),screen=button.parentNode
+ const gl=sheet.getContext('webgl',{alpha:true,antialias:true,premultipliedAlpha:true})
+ if(!gl)return ()=>{}
+ try{
+  const prog=gl.createProgram(),cols=154,rows=36
+  function stage(type,source){
+   const shader=gl.createShader(type)
+   gl.shaderSource(shader,source);gl.compileShader(shader)
+   if(!gl.getShaderParameter(shader,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(shader))
+   gl.attachShader(prog,shader)
   }
-  shader(g.VERTEX_SHADER,`
-   attribute vec3 param;
-   uniform float phase;
-   varying vec3 normal;
-   varying vec2 uv;
-   varying vec3 position;
-   vec3 fabricAt(vec3 v){
-    float s=v.x,t=v.y;
-    float pull=smoothstep(.072+.16*t,.77+.22*t,phase);
-    float lag=sin(3.14159*pull);
-    float r=s*(1.023-.948*pull);
-    float x=1.007-r+lag*t*(.045*sin(7.*t-5.*phase)+.045*pull);
-    float phi=50.265*s+.69*sin(12.57*s+1.5*t)+.53*cos(t*3.8+s*5.)+.57*t*sin(9.*t+6.*s-15.*phase)*lag;
-    float fold=sin(phi)+.14*sin(phi*2.)+.2*sin(phi*.5+t);
-    float y=1.09-2.04*t+.021*t*t*fold+.12*lag*s*t;
-    float z=.05*fold*(.9+.1*t)*(1.-.74*pull)+.07*lag*t*sin(4.*t-8.*phase+s*6.)-.026*cos(4.75*s);
-    return vec3(v.z*x,y,z);
+  stage(gl.VERTEX_SHADER,`
+   precision highp float;
+   attribute vec3 pin;
+   uniform vec2 lag[37];
+   uniform float track,shade;
+   varying vec3 local;
+   varying vec3 view;
+   varying vec3 weave;
+   varying float ridge;
+   const float tau=6.2831853;
+   // The outer carrier stays fixed. Free spans gather in succession as the leading edge travels.
+   vec3 drape(float s,float t,float side,vec2 motion){
+    float p=motion.x,velocity=motion.y;
+    float fan=s*(1.-s);
+    float run=s*(1.046-.898*p+.031*t*t*p-.028*sin(3.14159*t)*p)+.98*p*(1.-p)*fan;
+    float runway=1.028-run;
+    float slack=velocity*t*t;
+    float billow=sin(4.78*t+3.14*s-4.22*track+.584*side);
+    float slip=sin(5.95*t-2.07*s+1.62*side);
+    float weight=t*(.33+.67*t);
+    float f=8.2*s+.103*sin(17.9*s+1.07*side)+.21*side+.055*cos(s*31.+t+side);
+    f+=.116*t*slip+.153*velocity*t*billow+.055*t*t*sin(24.*s+4.*t);
+    float a=tau*f;
+    float fold=sin(a)-.143*cos(2.*a+.28)+.078*sin(3.*a-.7);
+    float amplitude=.045+.009*sin(27.*s+side+1.35*t)+.006*cos(7.1*s-1.21*t);
+    float roll=amplitude*fold*(.82+.18*t+.28*p);
+    float fullness=sin(10.*s+side*1.3+1.88*t);
+    float depth=roll+.026*fullness+.032*velocity*weight*billow;
+    // Velvet weight straightens the edge below the rail without straightening the folds.
+    float x=runway+.013*slack*billow+.014*velocity*sin(5.96*t-1.84*s)*s*t;
+    x+=.0088*t*(1.-.66*p)*sin(4.6*t+side*1.2+2.*s)+.006*fold*s*(1.-s);
+    x+=.019*weight*velocity*velocity*s;
+    float hem=.017*fold+.014*fullness+.009*slip+.016*slack;
+    float y=1.034-2.118*t+hem*weight+.043*t*velocity*velocity*(.29+.71*s);
+    float border=smoothstep(.946,1.,s);
+    depth=depth*(1.-.74*border)+border*(.055+.029*side);
+    return vec3(side*x,y,depth);
    }
    void main(){
-    uv=param.xy;
-    position=fabricAt(param);
-    vec3 a=fabricAt(param+vec3(.0008,0.,0.))-position;
-    vec3 b=fabricAt(param+vec3(0.,.0008,0.))-position;
-    normal=normalize(cross(a,b))*param.z;
-    gl_Position=vec4(position.xy,-position.z,1.);
+    vec2 motion=lag[int(pin.y*36.+.5)];
+    local=pin;
+    float s=pin.x,t=pin.y;
+    if(shade>.5){
+     // Extrude a narrow, soft contact shadow from the moving inner edge.
+     vec3 edge=drape(1.,t,pin.z,motion);
+     edge.x-=pin.x*pin.z*mix(.13,.072,t);
+     gl_Position=vec4(edge.xy,.592,1.);
+     ridge=0.;weave=edge;view=vec3(0.,0.,1.);
+     return;
+    }
+    vec3 p=drape(s,t,pin.z,motion);
+    vec3 a=drape(s+.0006,t,pin.z,motion)-p;
+    vec3 b=drape(s,t+.001,pin.z,motion)-p;
+    view=normalize(cross(a,b))*pin.z;
+    ridge=(p.z-.026*sin(10.*s+pin.z*1.3+1.88*t))/.058;
+    weave=p;
+    gl_Position=vec4(p.xy,-p.z,1.);
    }`)
-  shader(g.FRAGMENT_SHADER,`
+  stage(gl.FRAGMENT_SHADER,`
    precision highp float;
-   varying vec3 normal;
-   varying vec2 uv;
-   varying vec3 position;
+   uniform float shade,track;
+   varying vec3 local;
+   varying vec3 view;
+   varying vec3 weave;
+   varying float ridge;
+   float hash(vec2 v){
+    vec3 h=fract(v.xyx*vec3(.1031,.103,.0973));
+    h+=dot(h,h.yzx+33.33);
+    return fract((h.x+h.y)*h.z);
+   }
    void main(){
-    vec3 n=normalize(normal);
-    vec3 light=normalize(vec3(-.28,.65,.75));
-    float exposure=clamp(dot(n,light),0.,1.);
-    float highlight=pow(max(0.,dot(n,normalize(vec3(-.16,.25,.97)))),9.);
-    float spots=exp(-3.3*length(vec2(abs(position.x)-.61,position.y-.74)));
-    float cavity=clamp(.78+position.z*4.,.41,1.);
-    float grain=fract(sin(dot(floor(gl_FragCoord.xy),vec2(96.735,46.257)))*3648.);
-    vec3 base=vec3(.762,.052,.142);
-    if(abs(uv.y-.922)<.006||abs(uv.y-.939)<.0025||uv.x>.993) base=vec3(1.,.751,.366);
-    vec3 c=base*(.3+.72*exposure+.51*spots)*cavity;
-    c*=.72+.28*smoothstep(-1.,.48,position.y); c+=vec3(.24,.093,.069)*highlight+.021*grain+.13*vec3(.95,.46,.25)*spots;
-    c+=vec3(.18,.081,.017)*exp(-5.*abs(position.y+.9))*(.6+.6*exposure); c*=1.-.44*smoothstep(.74,1.,position.y);
+    float s=local.x,t=local.y,x=abs(weave.x);
+    if(shade>.5){
+     float rim=(1.-s)*(1.-s)*(1.-.44*track);
+     gl_FragColor=vec4(.047,.009,.021,.54)*rim;
+     return;
+    }
+    vec3 n=normalize(view);
+    float bump=smoothstep(-.98,.96,ridge);
+    float soft=clamp(.56+.41*n.z-.19*n.x+.11*n.y,0.,1.);
+    float lightCone=exp(-3.*(x-.55)*(x-.55)*1.2996-3.3*(t-.236)*(t-.236));
+    float low=exp(-8.*abs(t-.951))*(.47+.42*x);
+    float crest=.56+.30*bump+.14*soft;
+    float velvet=pow(1.-clamp(n.z,0.,1.),2.)*(.09+.53*bump);
+    float edge=smoothstep(.98,.998,s);
+    float contact=1.-.42*exp(-40.*x)*(1.-smoothstep(0.,.07,track));
+    float caustic=exp(-2.8*track*(1.-s))*track;
+    float tone=(.53+.428*lightCone+.236*low)*(.74+.33*soft);
+    float shadow=1.-.4*exp(-16.*t)-.31*exp(-22.*(1.-x));
+    shadow*=contact*(.46+.59*bump)*(.66+.34*smoothstep(0.,.127,t));
+    shadow*=1.-.39*track;
+    vec3 c=mix(vec3(.216,.019,.045),vec3(.786,.094,.115),crest);
+    c*=tone*shadow;
+    c+=vec3(.08,.034,.027)*bump*lightCone+vec3(.31,.099,.061)*velvet*shadow;
+    c+=vec3(.064,.008,.022)+vec3(.171,.057,.023)*low*soft;
+    c+=vec3(.31,.102,.046)*caustic*(.28+.51*bump)*(.46+.54*t);
+    float welt=exp(-550.*abs(t-.927))+.52*exp(-585.*abs(t-.944));
+    float lip=.58*edge+.16*smoothstep(.957,.98,s);
+    c*=1.-.31*lip-.23*exp(-255.*abs(t-.913));
+    c+=vec3(.4,.199,.078)*(welt+.31*exp(-570.*abs(s-.985)))*(.15+.85*bump);
+    float grain=hash(floor(gl_FragCoord.xy))-.5;
+    float thread=hash(floor(local.xy*vec2(510.,780.)))-.5;
+    c+=(grain*.029+thread*.014)*(.54+.45*bump);
     gl_FragColor=vec4(c,1.);
    }`)
-  g.linkProgram(program)
-  if(!g.getProgramParameter(program,g.LINK_STATUS))throw Error(g.getProgramInfoLog(program))
-  g.useProgram(program)
-  const vertices=[],indices=[],nx=156,ny=28
-  for(const side of [-1,1])for(let y=0;y<=ny;y++)for(let x=0;x<=nx;x++){
-   const a=vertices.length/3,b=a+nx+1
-   vertices.push(x/nx,y/ny,side)
-   if(x<nx&&y<ny)indices.push(a,b,b+1,b+1,a+1,a)
+  gl.linkProgram(prog)
+  if(!gl.getProgramParameter(prog,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(prog))
+  gl.useProgram(prog)
+  const points=[],tri=[]
+  for(const side of [-1,1])for(let y=0;y<=rows;y++)for(let x=0;x<=cols;x++){
+   const a=points.length/3,b=a+cols+1
+   points.push(x/cols,y/rows,side)
+   if(x<cols&&y<rows)tri.push(a,b,a+1,a+1,b,b+1)
   }
-  g.bindBuffer(g.ARRAY_BUFFER,g.createBuffer());g.bufferData(g.ARRAY_BUFFER,new Float32Array(vertices),g.STATIC_DRAW)
-  g.bindBuffer(g.ELEMENT_ARRAY_BUFFER,g.createBuffer());g.bufferData(g.ELEMENT_ARRAY_BUFFER,new Uint16Array(indices),g.STATIC_DRAW)
-  const attribute=g.getAttribLocation(program,'param'),phase=g.getUniformLocation(program,'phase')
-  g.enableVertexAttribArray(attribute);g.vertexAttribPointer(attribute,3,g.FLOAT,false,0,0)
-  g.enable(g.DEPTH_TEST)
-  let frame=0,value=0
+  const half=tri.length/2
+  for(const side of [-1,1])for(let y=0;y<=rows;y++){
+   const a=points.length/3
+   points.push(0,y/rows,side,1,y/rows,side)
+   if(y<rows)tri.push(a,a+1,a+2,a+1,a+2,a+3)
+  }
+  gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(points),gl.STATIC_DRAW)
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint16Array(tri),gl.STATIC_DRAW)
+  const pin=gl.getAttribLocation(prog,'pin')
+  gl.enableVertexAttribArray(pin);gl.vertexAttribPointer(pin,3,gl.FLOAT,false,0,0)
+  const U=name=>gl.getUniformLocation(prog,name)
+  const track=U('track'),shade=U('shade'),lag=U('lag[0]')
+  const strips=new Float32Array(2*(rows+1))
+  const files=screen.querySelector('.files'),beam=screen.querySelector('.projector-light')
+  const reduced=matchMedia('(prefers-reduced-motion:reduce)')
+  const clamp=x=>Math.max(0,Math.min(1,x))
+  const smooth=x=>clamp(x)**2*(3-2*clamp(x))
+  let raf=0,rail=0,previous=0,goal=0,drive=0,elapsed=0
   function draw(){
-   const w=Math.min(2048,Math.max(64,Math.round(button.clientWidth*Math.min(2,devicePixelRatio))))
-   const h=Math.max(32,Math.round(w*.54))
+   if(gl.isContextLost())return
+   const w=Math.max(96,Math.min(1920,Math.round(Math.min(innerWidth*.88,innerHeight*1.13)*Math.max(1.27,Math.min(2,devicePixelRatio))))),h=Math.round(w*.54)
    if(sheet.width!==w||sheet.height!==h){sheet.width=w;sheet.height=h}
-   g.viewport(0,0,w,h);g.clear(g.COLOR_BUFFER_BIT|g.DEPTH_BUFFER_BIT)
-   g.uniform1f(phase,value);g.drawElements(g.TRIANGLES,indices.length,g.UNSIGNED_SHORT,0)
-  }
-  button.append(sheet)
-  sheet.addEventListener('webglcontextlost',()=>{cancelAnimationFrame(frame);sheet.remove()})
-  new ResizeObserver(draw).observe(button)
-  return (on,instant)=>{
-   cancelAnimationFrame(frame)
-   let start;const from=value,goal=on?1:0
-   function step(t){
-    start??=t; const p=instant?1:Math.min(1,Math.max(0,(t-start)/(matchMedia("(prefers-reduced-motion:reduce)").matches?1100:on?3040:1580)))
-    value=from+(goal-from)*p;draw()
-    if(p<1)frame=requestAnimationFrame(step)
+   gl.viewport(0,0,w,h)
+   gl.enable(gl.DEPTH_TEST);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT)
+   gl.uniform1f(track,rail)
+   for(let pass=1;pass>=0;pass--){
+    gl.uniform1f(shade,pass)
+    for(let i=0;i<2;i++){
+     gl.uniform2fv(lag,panels[i])
+     const count=pass?6*rows:half,offset=pass?2*half:0
+     gl.drawElements(gl.TRIANGLES,count,gl.UNSIGNED_SHORT,2*(offset+i*count))
+    }
    }
-   if(instant)step(0);else frame=requestAnimationFrame(step)
+   // Screen bounce follows the width of the opening even when the motion reverses.
+   const open=clamp((panels[0][54]+panels[1][54])*.5)
+   const light=smooth((open-.236)/.757)
+   files.style.setProperty('opacity',light,'important')
+   beam.style.opacity=.24*Math.sin(Math.PI*light)**2
   }
- } catch(error){console.warn('使用简化帷幕',error.message);sheet.remove();return ()=>{}}
+  const panels=[strips,strips.slice()]
+  function integrate(dt){
+   elapsed+=dt
+   const fraction=clamp(elapsed/drive)
+   const eased=fraction**3*(10-15*fraction+6*fraction**2)
+   rail=previous+(goal-previous)*eased
+   panels.forEach((panel,side)=>{
+    panel[0]=rail;panel[1]=0
+    for(let i=1;i<=rows;i++){
+     const fall=i/rows
+     const omega=(1+.038*side)/( .012+.108*fall**1.32 )
+     const drag=.956-.364*fall
+     const delay=.096*fall+.036*fall*side
+     const x=clamp((elapsed-delay)/drive)
+     const target=previous+(goal-previous)*(x**3*(10-15*x+6*x*x))
+     const j=2*i
+     const accel=(target-panel[j])*omega*omega-2*drag*omega*panel[j+1]
+     panel[j+1]+=accel*dt
+     panel[j]+=dt*panel[j+1]
+    }
+   })
+  }
+  function stop(){
+   rail=goal
+   for(const panel of panels)for(let i=0;i<=rows;i++){panel[2*i]=goal;panel[2*i+1]=0}
+   draw()
+  }
+  files.style.setProperty('transition','none','important')
+  beam.style.setProperty('animation','none','important')
+  screen.querySelector('.end-show').style.right='8.5%'
+  files.style.paddingInline='9%'
+  button.append(sheet)
+  addEventListener('resize',draw)
+  sheet.addEventListener('webglcontextlost',()=>{
+   cancelAnimationFrame(raf);removeEventListener('resize',draw)
+   files.style.removeProperty('transition');files.style.removeProperty('opacity')
+   beam.style.removeProperty('animation');beam.style.removeProperty('opacity')
+   sheet.remove()
+  })
+  return (on,instant)=>{
+   cancelAnimationFrame(raf)
+   previous=rail;goal=on?1:0;elapsed=0
+   if(instant||reduced.matches||gl.isContextLost()){stop();return}
+   drive=(on?2.29:1.69)*Math.max(.39,Math.abs(goal-previous)**.6)
+   let last=performance.now()
+   function tick(t){
+    let dt=Math.max(0,(t-last)*.001)
+    last=Math.max(t,last)
+    if(dt+elapsed>=drive+.92){stop();return}
+    while(dt>.000001){
+     const sub=Math.min(dt,1/150)
+     integrate(sub);dt-=sub
+    }
+    draw()
+    raf=requestAnimationFrame(tick)
+   }
+   raf=requestAnimationFrame(tick)
+  }
+ }catch(error){console.warn('使用简化帷幕',error.message);sheet.remove();return ()=>{}}
 }
+
 function cinema(mount, fill) {
  const screen = el('div','projection')
  const curtain = el('button','curtain')
@@ -196,12 +328,14 @@ function cinema(mount, fill) {
   files.inert = true
   files.setAttribute('aria-hidden','true')
   close.hidden = !on
+  close.style.visibility=on&&!instant&&!reduced?'hidden':'visible'
   curtain.disabled = on
   if (on) {
    timer=setTimeout(()=>{
-    files.inert=false;files.removeAttribute('aria-hidden')
+    close.style.visibility='visible'
+   files.inert=false;files.removeAttribute('aria-hidden')
     if(!instant) (files.querySelector('a')||close).focus({preventScroll:true})
-   },immediate?0:reduced?1110:3120)
+   },immediate?0:reduced?0:3120)
   } else if(!instant) curtain.focus({preventScroll:true})
 
  }
