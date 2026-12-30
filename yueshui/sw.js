@@ -2,13 +2,13 @@
 const base=self.registration.scope
 const url=f=>new URL(f,base).href
 const prefix='yueshui:'+base+':'
-const version=prefix+'lake-57'
+const version=prefix+'world-58'
 const index=url('../public-records.json')
-const shell=[...["lite-shore.webp","lite-bay.webp","lite-deep.webp","lite-narrow.webp"],'index.html','shelf.html','article.js','rooms.js','interior.js','house.js','atlas.css','studio.css','rooms.css','winter.css','lake.css','portrait.jpg','journal.js','shelf.js','vista.js','offline.js',...["evening-anime.webp","evening-movie.webp","evening-manga.webp","evening-archive.webp","evening-reading.webp"]].map(url)
+const shell=["index.html","shelf.html","article.js","rooms.js","interior.js","atlas.css","studio.css","rooms.css","winter.css","portrait.jpg","shelf.js","offline.js","world58.js","world58.css","dusk58.webp","mesh58-0.js","mesh58-1.js","mesh58-2.js","mesh58-3.js","mesh58-4.js","evening-anime.webp","evening-manga.webp","evening-movie.webp","evening-archive.webp","evening-reading.webp"].map(url)
 const publicPhotos=items=>[...new Set((JSON.stringify(items).match(/\/images\/[a-zA-Z0-9_.-]+\.(?:png|webp|avif|gif|jpe?g)/gi)||[]).map(p=>url('.'+p)))]
 async function download(key){
  const asset=new URL(key)
- if(shell.includes(key))asset.searchParams.set('build','leap57')
+ if(shell.includes(key))asset.searchParams.set('build','world58')
  const r=await fetch(asset.href,{cache:'no-cache',credentials:'omit',signal:AbortSignal.timeout(24000)})
  if(!r.ok||r.redirected)throw Error('资源无法下载')
  return r
@@ -22,7 +22,7 @@ async function save(cache,res){
  const photos=publicPhotos(list)
  await cache.put(index,res)
  for(const key of await cache.keys())if(key.url.startsWith(url('images/'))&&!photos.includes(key.url))await cache.delete(key)
- for(let i=0;i<photos.length;i+=4)await Promise.all(photos.slice(i,i+4).map(async key=>{
+ for(let i=0;i<photos.length;i+=2)await Promise.all(photos.slice(i,i+2).map(async key=>{
   if(!(await cache.match(key))){
    const r=await download(key)
    if(!r.headers.get('Content-Type')?.startsWith('image/'))throw Error('图片无法读取')
@@ -33,7 +33,7 @@ async function save(cache,res){
 }
 self.addEventListener('install',e=>e.waitUntil((async()=>{
  const cache=await caches.open(version)
- for(let i=0;i<shell.length;i+=4)await Promise.all(shell.slice(i,i+4).map(async key=>cache.put(key,await download(key))))
+ for(let i=0;i<shell.length;i+=2)await Promise.all(shell.slice(i,i+2).map(async key=>cache.put(key,await download(key))))
  await save(cache,await download(index))
  await self.skipWaiting()
 })()))
@@ -75,7 +75,7 @@ self.addEventListener('fetch',e=>{
   return
  }
  // Old readers used pathname-only caching. The direct link has unique paths on its first visit.
- const alias=new Map([...[["vista56.js","vista.js"],["feed56.js","journal.js"],["lake56.css","lake.css"],["house56.js","house.js"],["lake57.html","index.html"],["blue56.html","index.html"]],['tide55.html','index.html'],['vista.55.js','vista.js'],['feed.55.js','journal.js'],['lake.55.css','lake.css']].map(([a,b])=>[url(a),url(b)]))
+ const alias=new Map(['tide55.html','blue56.html','lake57.html','world58.html'].map(n=>[url(n),url('index.html')]))
  const file=alias.get(key)||(key===base?url('index.html'):key)
  if(!shell.includes(file)&&!file.startsWith(url('images/')))return
  e.respondWith((async()=>{
