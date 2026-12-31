@@ -5,7 +5,7 @@ const date=d=>{const t=new Date(d);return Number.isNaN(+t)?'':new Date(+t-t.getT
 const day=r=>r.tags?.find(t=>/^日记日期=\d{4}-\d\d-\d\d$/.test(t))?.slice(5)||date(r.createdAt||r.updatedAt)
 const el=(tag,cls,text)=>{const e=document.createElement(tag);e.className=cls;if(text)e.textContent=text;return e}
 function entry(r,cls){
- const a=el('a',cls);a.href='./shelf.html?s='+section(r)+'&id='+encodeURIComponent(r.id);a.title=r.title
+ const a=el('a',cls);a.href='./room63.html?s='+section(r)+'&id='+encodeURIComponent(r.id);a.title=r.title
  if(r.image&&(r.image.startsWith('data:image/')||r.image.startsWith('/images/'))&&!['result','contents'].includes(cls)){const img=el('img','');img.src=r.image.startsWith('/images/')?'.'+r.image:r.image;img.alt='';a.append(img)}
  a.append(el('span','',r.title));return a
 }
@@ -44,13 +44,8 @@ function cinema(mount,fill){
  leader.setAttribute('aria-hidden','true')
 
  for(const n of ['3','2','1'])leader.append(el('i','',n))
- fill(files,'film-card')
- if(!files.childElementCount){
-  const scene=el('div','horizon-film')
-  scene.setAttribute('role','img');scene.setAttribute('aria-label','放映中，暂无影片')
-  scene.innerHTML='<i></i><b></b><em></em>'
-  files.append(scene)
- }
+ fill(files,'film-card');addEventListener('room-list',()=>{files.replaceChildren();fill(files,'film-card')})
+
  panel.append(play,flash,leader,files,exit);mount.append(panel)
  const reduce=matchMedia('(prefers-reduced-motion:reduce)')
  let timer
@@ -87,7 +82,7 @@ async function workroom(mount,list,owner){
  room.append(power,el('div','light-beam'),win);mount.append(room)
  const params=new URLSearchParams(location.search)
  let folders=[],folder=params.get('folder')||'',filter=''
- const home='./shelf.html?s=anime'
+ const home='./room63.html?s=anime'
  function collapse(){
   document.body.classList.remove('usingPC');power.setAttribute('aria-expanded','false')
   power.setAttribute('aria-label','开启球形投影，浏览文件')
@@ -136,6 +131,7 @@ async function workroom(mount,list,owner){
  }
 
 
+ addEventListener('room-list',()=>{if(!win.hidden)show()})
  power.onclick=()=>win.hidden?open():collapse()
  if(params.has('desktop'))open()
 
@@ -190,6 +186,7 @@ function render(key,list,owner,grid){
  }
  earlier.onclick=()=>{offset-=12;display()};later.onclick=()=>{offset+=12;display()}
  pages.append(earlier,later);spread.append(left,right)
+ addEventListener('room-list',()=>{if(mount.classList.contains('open'))display()})
  cover.onclick=()=>{mount.classList.add('open');history.replaceState(null,'','?s=reading&contents=1');display();setTimeout(()=>close.focus({preventScroll:true}),620)}
  close.onclick=()=>{mount.classList.remove('open');history.replaceState(null,'','?s=reading');cover.focus({preventScroll:true})}
  cover.append(el('span','book-label'));mount.append(spread,cover);if(new URLSearchParams(location.search).has('contents'))cover.click()

@@ -1,12 +1,22 @@
 const q=new URLSearchParams(location.search),key=q.get('s'),id=q.get('id'),title=new Map(Object.entries({anime:'动画演出',movie:'电影',manga:'漫画',archive:'作画',reading:'个人随笔',cellar:'资料'})).get(key)
-const m=document.querySelector('main'),root='./shelf.html?s='+key
+const m=document.querySelector('main'),root='./room63.html?s='+key
 
 async function init(){
  if(!title)throw Error('分区不存在')
  document.title=title+' · Yueshui'
- const list=(await (await fetch('../public-records.json',{cache:'no-store'})).json()).filter(r=>libraryRoom.section(r)===key)
+ const list=[]
  m.innerHTML='<header><a href="./">← 首页</a></header><div class="grid"></div>'
  const grid=m.querySelector('.grid')
+ const early=!id&&['anime','movie','reading'].includes(key)
+ if(early)libraryRoom.render(key,list,false,grid)
+ async function readList(){
+  const response=await fetch('../public-records.json',{cache:'no-store'})
+  if(!response.ok)throw Error('目录加载失败')
+  return response.json()
+ }
+ const records=await readList().catch(()=>readList())
+ list.push(...records.filter(r=>libraryRoom.section(r)===key))
+ if(early){dispatchEvent(new Event('room-list'));return}
  if(id){
  const record=list.find(r=>r.id===id)
  const back=m.querySelector('a');back.href=root+(key==='anime'?'&desktop=1':key==='movie'?'&show=1':key==='reading'?'&contents=1':'');if(q.get('from')==='journal')back.href='./#journal';back.textContent='← 返回'
@@ -44,4 +54,4 @@ if(record.content?.startsWith('data:application/pdf;base64,')){
  a.lastChild.textContent=r.title;tier.append(a);a.title=r.title
  }
 }
-init().catch(e=>m.textContent=e.message)
+init().catch(()=>{const hint=document.createElement('button');hint.textContent='暂时无法读取文章，点击重试';hint.onclick=()=>location.reload();hint.style.cssText='position:fixed;bottom:8%;left:50%;transform:translateX(-50%);background:#14263c;color:white;padding:10px;z-index:90';m.append(hint)})

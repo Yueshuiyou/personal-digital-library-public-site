@@ -1,95 +1,120 @@
-// Public reader only. No session or administrator endpoints are cached.
-const base=self.registration.scope
-const url=f=>new URL(f,base).href
-const prefix='yueshui:'+base+':'
-const version=prefix+'room-62'
-const index=url('../public-records.json')
-const shell=["view62.jpg","loft-anime.webp","loft-movie.webp","loft-archive.webp","loft-manga.webp","loft-reading.webp","index.html","shelf.html","article.js","rooms.js","interior.js","atlas.css","studio.css","rooms.css","winter.css","portrait.jpg","shelf.js","offline.js","world59.js","world58.css","dusk58.webp","mesh58-0.js","mesh58-1.js","mesh58-2.js","mesh58-3.js","mesh58-4.js","evening-anime.webp","evening-manga.webp","evening-movie.webp","evening-archive.webp","evening-reading.webp"].map(url)
-const publicPhotos=items=>[...new Set((JSON.stringify(items).match(/\/images\/[a-zA-Z0-9_.-]+\.(?:png|webp|avif|gif|jpe?g)/gi)||[]).map(p=>url('.'+p)))]
-async function download(key){
- const asset=new URL(key)
- if(shell.includes(key))asset.searchParams.set('build','room62')
- const r=await fetch(asset.href,{cache:'no-cache',credentials:'omit',signal:AbortSignal.timeout(24000)})
- if(!r.ok||r.redirected)throw Error('资源无法下载')
- return r
-}
+// Only public files inside this reader's scope and its public catalog.
+const base=self.registration.scope,url=n=>new URL(n,base).href
+const prefix='yueshui:'+base+':',version=prefix+'room-63',index=url('../public-records.json')
+const home=url('world63.html'),room=url('room63.html'),shell=["world63.js","world63.html","room63.html","portrait.jpg","dusk58.webp","snow63-0.js","snow63-1.js","view62.jpg","evening-glass63.webp","loft-glass63.webp","evening-movie.webp","loft-movie.webp","evening-manga.webp","loft-manga.webp","evening-archive.webp","loft-archive.webp","evening-reading.webp","loft-reading.webp"].map(url)
+const map=new Map(["index.html","tide55.html","blue56.html","lake57.html","world58.html","world59.html","world60.html","world61.html","world62.html"].map(n=>[url(n),home]))
+map.set(base,home);map.set(url('shelf.html'),room)
+const photos=list=>Array.from(new Set((JSON.stringify(list).match(/\/images\/[a-zA-Z0-9_.-]+\.(?:png|webp|avif|gif|jpe?g)/gi)||[]).map(p=>url('.'+p))))
 async function notify(count){
- for(const c of await self.clients.matchAll({type:'window',includeUncontrolled:true}))if(c.url.startsWith(base))c.postMessage({type:'library-cached',count})
+ for(const client of await self.clients.matchAll({type:'window',includeUncontrolled:true}))if(client.url.startsWith(base))client.postMessage({type:'library-cached',count})
 }
-async function save(cache,res){
- const list=await res.clone().json()
- if(!Array.isArray(list))throw Error('文章目录无效')
- const photos=publicPhotos(list)
- await cache.put(index,res)
- for(const key of await cache.keys())if(key.url.startsWith(url('images/'))&&!photos.includes(key.url))await cache.delete(key)
- for(let i=0;i<photos.length;i+=2)await Promise.all(photos.slice(i,i+2).map(async key=>{
-  if(!(await cache.match(key))){
-   const r=await download(key)
-   if(!r.headers.get('Content-Type')?.startsWith('image/'))throw Error('图片无法读取')
-   await cache.put(key,r)
-  }
- }))
- await notify(list.length)
+const downloads=new Map()
+async function obtain(cache,key,background=false){
+ if(downloads.has(key))return downloads.get(key)
+ const p=(async()=>{
+  if(await cache.match(key))return
+  const r=await fetch(key,{credentials:'omit',cache:'default',priority:background?'low':'auto',signal:AbortSignal.timeout(background?12500:22000)})
+  if(!r.ok||r.redirected)throw Error('下载失败')
+  if(/\.(webp|png|avif|jpg|jpeg|gif)$/i.test(key)&&!r.headers.get('Content-Type')?.startsWith('image/'))throw Error('图片无法读取')
+  await cache.put(key,r)
+ })()
+ downloads.set(key,p)
+ try{await p}finally{downloads.delete(key)}
 }
+// A failed photo cannot hold back a new release. Keep the previous snapshot until both entry points are ready.
 self.addEventListener('install',e=>e.waitUntil((async()=>{
  const cache=await caches.open(version)
- for(let i=0;i<shell.length;i+=2)await Promise.all(shell.slice(i,i+2).map(async key=>cache.put(key,await download(key))))
- await save(cache,await download(index))
+ await Promise.all([home,room].map(k=>obtain(cache,k)))
  await self.skipWaiting()
 })()))
 self.addEventListener('activate',e=>e.waitUntil((async()=>{
- const old=(await caches.keys()).filter(n=>n.startsWith(prefix)&&n!==version)
+ const cache=await caches.open(version)
+ const old=(await caches.keys()).filter(k=>k.startsWith(prefix)&&k!==version).sort().reverse()
  await self.clients.claim()
- await Promise.all(old.map(n=>caches.delete(n)))
-
+ for(const k of old){
+  const prior=await caches.open(k)
+  for(const req of await prior.keys()){
+   const path=req.url
+   if((path===index||path.startsWith(url('images/'))||shell.includes(path)&&path!==home&&path!==room)&&!(await cache.match(path))){
+    const res=await prior.match(req)
+    if(res?.ok)await cache.put(path,res)
+   }
+  }
+  await caches.delete(k)
+ }
+ // A tab still displaying the old room has already executed its old scripts.
+ // Migrate it once, preserving section, folder and projection state. Don't interrupt articles.
+ if(old.length)for(const tab of await self.clients.matchAll({type:'window'})){
+  const u=new URL(tab.url)
+  if(u.origin+u.pathname!==url('shelf.html')||u.searchParams.has('id')||u.searchParams.has('new')||u.searchParams.has('edit'))continue
+  if(!['anime','movie','reading','manga','archive'].includes(u.searchParams.get('s')))continue
+  u.searchParams.set('v','room63')
+  tab.navigate(room+u.search+u.hash).catch(()=>{})
+ }
 })()))
+let fresh,checked=0,background
+function refresh(cache){
+ if(fresh)return fresh
+ fresh=(async()=>{
+  const res=await fetch(index,{credentials:'omit',cache:'no-cache',signal:AbortSignal.timeout(8000)})
+  if(!res.ok){
+   if([403,404,410].includes(res.status))await cache.delete(index)
+   throw Error('文章暂不可用')
+  }
+  const list=await res.clone().json()
+  if(!Array.isArray(list))throw Error('目录无效')
+  await cache.put(index,res)
+  const keep=new Set(photos(list))
+  for(const req of await cache.keys())if(req.url.startsWith(url('images/'))&&!keep.has(req.url))await cache.delete(req)
+  checked=Date.now()
+ })().finally(()=>{fresh=null})
+ return fresh
+}
+async function warm(){
+ const cache=await caches.open(version)
+ let r=await cache.match(index)
+ if(!r||Date.now()-checked>30000){
+  try{await refresh(cache);r=await cache.match(index)}catch{r=await cache.match(index)}
+ }
+ if(!r)return
+ const list=await r.json(),wanted=[...shell,...photos(list)]
+ const have=new Set((await cache.keys()).map(r=>r.url))
+ const missing=wanted.filter(f=>!have.has(f))
+ for(let i=0;i<missing.length;i+=2){
+  const batch=await Promise.allSettled(missing.slice(i,i+2).map(f=>obtain(cache,f,true)))
+  if(batch.every(v=>v.status==='rejected'))break
+ }
+ const done=new Set((await cache.keys()).map(r=>r.url))
+ if(wanted.every(f=>done.has(f)))await notify(list.length)
+}
 self.addEventListener('message',e=>{
  if(e.data!=='check')return
- e.waitUntil((async()=>{
-  const c=await caches.open(version),r=await c.match(index)
-  if(!r)return
-  const list=await r.json()
-  const exist=new Set((await c.keys()).map(k=>k.url))
-  if([...shell,...publicPhotos(list)].every(k=>exist.has(k)))await notify(list.length)
- })())
+ if(!background)background=warm().catch(()=>notify(-1)).finally(()=>background=null)
+ e.waitUntil(background)
 })
-let saving=Promise.resolve()
 self.addEventListener('fetch',e=>{
+ const u=new URL(e.request.url),key=u.origin+u.pathname
  if(e.request.method!=='GET')return
- const u=new URL(e.request.url)
- const key=u.origin+u.pathname
  if(key===index){
-  const p=(async()=>{
-   const cache=await caches.open(version)
-   try{
-    const res=await fetch(index,{cache:'no-cache',credentials:'omit',signal:AbortSignal.timeout(4500)})
-    if(res.status>=500)throw Error('临时无法连接')
-    if(!res.ok){if([403,404,410].includes(res.status))await cache.delete(index);return {res}}
-    const copy=res.clone()
-    saving=saving.catch(()=>{}).then(()=>save(cache,copy))
-    return {res,job:saving}
-   }catch{return {res:await cache.match(index)||Response.error()}}
+  const task=(async()=>{
+   const cache=await caches.open(version),saved=await cache.match(index)
+   const update=!saved||Date.now()-checked>15000?refresh(cache):Promise.resolve()
+   if(saved)return {res:saved,update}
+   await update
+   return {res:await cache.match(index),update}
   })()
-  e.respondWith(p.then(x=>x.res))
-  e.waitUntil(p.then(x=>x.job).catch(()=>notify(-1)))
-  return
+  e.respondWith(task.then(x=>x.res||Response.error()).catch(()=>Response.error()))
+  e.waitUntil(task.then(x=>x.update).catch(()=>{}));return
  }
- // Old readers used pathname-only caching. The direct link has unique paths on its first visit.
- const alias=new Map(['tide55.html','blue56.html','lake57.html','world58.html','world59.html','world60.html','world61.html','world62.html'].map(n=>[url(n),url('index.html')]))
- const file=alias.get(key)||(key===base?url('index.html'):key)
+ const file=map.get(key)||key
  if(!shell.includes(file)&&!file.startsWith(url('images/')))return
+ const v=u.searchParams.get('v')
+ if(v&&/^room\d+$/.test(v)&&Number(v.slice(4))>63)return
  e.respondWith((async()=>{
   const cache=await caches.open(version)
-  const saved=await cache.match(file)
-  if(!saved)return fetch(e.request)
-  // Do not let an earlier offline build shadow a newer versioned resource.
-  const v=u.searchParams.get('v')
-  if(v && !['room62','room61','room60','world59','leap57','lite56','tide55','dusk53','lake42','42','wire2','velvet54'].includes(v)){
-   try{
-    const live=await fetch(e.request,{cache:'no-cache',signal:AbortSignal.timeout(3800)})
-    if(live.ok)return live
-   }catch{}
-  }
-  return saved
+  const hit=await cache.match(file)
+  if(hit)return hit
+  try{await obtain(cache,file);const r=await cache.match(file);if(r)return r}catch{}
+  return fetch(e.request)
  })())
 })
