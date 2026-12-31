@@ -1,5 +1,5 @@
 const q=new URLSearchParams(location.search),key=q.get('s'),id=q.get('id'),title=new Map(Object.entries({anime:'动画演出',movie:'电影',manga:'漫画',archive:'作画',reading:'个人随笔',cellar:'资料'})).get(key)
-const m=document.querySelector('main'),root='./room64.html?s='+key
+const m=document.querySelector('main'),root='./room65.html?s='+key
 
 async function init(){
  if(!title)throw Error('分区不存在')
@@ -19,7 +19,7 @@ async function init(){
  if(early){dispatchEvent(new Event('room-list'));return}
  if(id){
  const record=list.find(r=>r.id===id)
- const back=m.querySelector('a');back.href=root+(key==='anime'?'&desktop=1':key==='movie'?'&show=1':key==='reading'?'&contents=1':'');if(q.get('from')==='journal')back.href='./#journal';back.textContent='← 返回'
+ const back=m.querySelector('a');back.href=root+(key==='anime'?'&desktop=1':key==='movie'?'&show=1':key==='reading'?'&contents=1':key==='manga'?'&rack=1':'');if(q.get('from')==='journal')back.href='./#journal';back.textContent='← 返回'
  const a=document.createElement('article');grid.replaceWith(a);if(!record){a.textContent='未找到文章';return}
 document.title=record.title+' · Yueshui';document.body.style.background='#eceef0';a.style.cssText='max-width:794px;padding:clamp(24px,7vw,90px);margin:12px auto 48px;white-space:pre-wrap;background:white;color:#222;line-height:1.9;overflow-wrap:anywhere'
 const heading=document.createElement('h1');heading.style.cssText='font-size:20px;margin:0 0 24px';heading.textContent=record.title;a.append(heading)
