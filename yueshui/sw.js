@@ -2,13 +2,13 @@
 const base=self.registration.scope
 const url=f=>new URL(f,base).href
 const prefix='yueshui:'+base+':'
-const version=prefix+'room-60'
+const version=prefix+'room-61'
 const index=url('../public-records.json')
 const shell=["loft-anime.webp","loft-movie.webp","loft-archive.webp","loft-manga.webp","loft-reading.webp","index.html","shelf.html","article.js","rooms.js","interior.js","atlas.css","studio.css","rooms.css","winter.css","portrait.jpg","shelf.js","offline.js","world59.js","world58.css","dusk58.webp","mesh58-0.js","mesh58-1.js","mesh58-2.js","mesh58-3.js","mesh58-4.js","evening-anime.webp","evening-manga.webp","evening-movie.webp","evening-archive.webp","evening-reading.webp"].map(url)
 const publicPhotos=items=>[...new Set((JSON.stringify(items).match(/\/images\/[a-zA-Z0-9_.-]+\.(?:png|webp|avif|gif|jpe?g)/gi)||[]).map(p=>url('.'+p)))]
 async function download(key){
  const asset=new URL(key)
- if(shell.includes(key))asset.searchParams.set('build','room60')
+ if(shell.includes(key))asset.searchParams.set('build','room61')
  const r=await fetch(asset.href,{cache:'no-cache',credentials:'omit',signal:AbortSignal.timeout(24000)})
  if(!r.ok||r.redirected)throw Error('资源无法下载')
  return r
@@ -75,7 +75,7 @@ self.addEventListener('fetch',e=>{
   return
  }
  // Old readers used pathname-only caching. The direct link has unique paths on its first visit.
- const alias=new Map(['tide55.html','blue56.html','lake57.html','world58.html','world59.html','world60.html'].map(n=>[url(n),url('index.html')]))
+ const alias=new Map(['tide55.html','blue56.html','lake57.html','world58.html','world59.html','world60.html','world61.html'].map(n=>[url(n),url('index.html')]))
  const file=alias.get(key)||(key===base?url('index.html'):key)
  if(!shell.includes(file)&&!file.startsWith(url('images/')))return
  e.respondWith((async()=>{
@@ -84,7 +84,7 @@ self.addEventListener('fetch',e=>{
   if(!saved)return fetch(e.request)
   // Do not let an earlier offline build shadow a newer versioned resource.
   const v=u.searchParams.get('v')
-  if(v && !['room60','world59','leap57','lite56','tide55','dusk53','lake42','42','wire2','velvet54'].includes(v)){
+  if(v && !['room61','room60','world59','leap57','lite56','tide55','dusk53','lake42','42','wire2','velvet54'].includes(v)){
    try{
     const live=await fetch(e.request,{cache:'no-cache',signal:AbortSignal.timeout(3800)})
     if(live.ok)return live
