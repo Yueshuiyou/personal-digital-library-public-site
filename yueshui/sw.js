@@ -1,9 +1,9 @@
 // Only public files inside this reader's scope and its public catalog.
 const base=self.registration.scope,url=n=>new URL(n,base).href
-const prefix='yueshui:'+base+':',version=prefix+'room-63',index=url('../public-records.json')
-const home=url('world63.html'),room=url('room63.html'),shell=["world63.js","world63.html","room63.html","portrait.jpg","dusk58.webp","snow63-0.js","snow63-1.js","view62.jpg","evening-glass63.webp","loft-glass63.webp","evening-movie.webp","loft-movie.webp","evening-manga.webp","loft-manga.webp","evening-archive.webp","loft-archive.webp","evening-reading.webp","loft-reading.webp"].map(url)
-const map=new Map(["index.html","tide55.html","blue56.html","lake57.html","world58.html","world59.html","world60.html","world61.html","world62.html"].map(n=>[url(n),home]))
-map.set(base,home);map.set(url('shelf.html'),room)
+const prefix='yueshui:'+base+':',version=prefix+'room-64',index=url('../public-records.json')
+const home=url('world64.html'),room=url('room64.html'),shell=["world63.js","world64.html","room64.html","portrait.jpg","dusk58.webp","snow63-0.js","snow63-1.js","view62.jpg","evening-anime64.webp","loft-anime64.webp","evening-movie64.webp","loft-movie64.webp","evening-manga64.webp","loft-manga64.webp","evening-archive64.webp","loft-archive64.webp","evening-reading64.webp","loft-reading64.webp"].map(url)
+const map=new Map(["index.html","tide55.html","blue56.html","lake57.html","world58.html","world59.html","world60.html","world61.html","world62.html","world63.html"].map(n=>[url(n),home]))
+map.set(base,home);map.set(url('shelf.html'),room);map.set(url('room63.html'),room)
 const photos=list=>Array.from(new Set((JSON.stringify(list).match(/\/images\/[a-zA-Z0-9_.-]+\.(?:png|webp|avif|gif|jpe?g)/gi)||[]).map(p=>url('.'+p))))
 async function notify(count){
  for(const client of await self.clients.matchAll({type:'window',includeUncontrolled:true}))if(client.url.startsWith(base))client.postMessage({type:'library-cached',count})
@@ -46,9 +46,9 @@ self.addEventListener('activate',e=>e.waitUntil((async()=>{
  // Migrate it once, preserving section, folder and projection state. Don't interrupt articles.
  if(old.length)for(const tab of await self.clients.matchAll({type:'window'})){
   const u=new URL(tab.url)
-  if(u.origin+u.pathname!==url('shelf.html')||u.searchParams.has('id')||u.searchParams.has('new')||u.searchParams.has('edit'))continue
+  if(![url('room63.html'),url('shelf.html')].includes(u.origin+u.pathname)||u.searchParams.has('id')||u.searchParams.has('new')||u.searchParams.has('edit'))continue
   if(!['anime','movie','reading','manga','archive'].includes(u.searchParams.get('s')))continue
-  u.searchParams.set('v','room63')
+  u.searchParams.set('v','room64')
   tab.navigate(room+u.search+u.hash).catch(()=>{})
  }
 })()))
@@ -109,7 +109,7 @@ self.addEventListener('fetch',e=>{
  const file=map.get(key)||key
  if(!shell.includes(file)&&!file.startsWith(url('images/')))return
  const v=u.searchParams.get('v')
- if(v&&/^room\d+$/.test(v)&&Number(v.slice(4))>63)return
+ if(v&&/^room\d+$/.test(v)&&Number(v.slice(4))>64)return
  e.respondWith((async()=>{
   const cache=await caches.open(version)
   const hit=await cache.match(file)
