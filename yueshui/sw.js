@@ -1,9 +1,9 @@
 // Only public files inside this reader's scope and its public catalog.
 const base=self.registration.scope,url=n=>new URL(n,base).href
-const prefix='yueshui:'+base+':',version=prefix+'room-65',index=url('../public-records.json')
-const home=url('world65.html'),room=url('room65.html'),shell=["world63.js","world65.html","room65.html","portrait.jpg","dusk58.webp","snow63-0.js","snow63-1.js","view62.jpg","ink65.webp","evening-anime64.webp","loft-anime64.webp","evening-movie64.webp","loft-movie64.webp","evening-manga65.webp","loft-manga65.webp","evening-archive64.webp","loft-archive64.webp","evening-reading64.webp","loft-reading64.webp"].map(url)
-const map=new Map(["index.html","tide55.html","blue56.html","lake57.html","world58.html","world59.html","world60.html","world61.html","world62.html","world63.html","world64.html"].map(n=>[url(n),home]))
-map.set(base,home);map.set(url('shelf.html'),room);map.set(url('room63.html'),room);map.set(url('room64.html'),room)
+const prefix='yueshui:'+base+':',version=prefix+'room-66',index=url('../public-records.json')
+const home=url('world66.html'),room=url('room66.html'),shell=["world63.js","world66.html","room66.html","portrait.jpg","dusk58.webp","snow63-0.js","snow63-1.js","view62.jpg","ink65.webp","evening-anime64.webp","loft-anime64.webp","evening-movie64.webp","loft-movie64.webp","evening-manga65.webp","loft-manga65.webp","evening-archive64.webp","loft-archive64.webp","evening-reading64.webp","loft-reading64.webp"].map(url)
+const map=new Map(["index.html","tide55.html","blue56.html","lake57.html","world58.html","world59.html","world60.html","world61.html","world62.html","world63.html","world64.html","world65.html"].map(n=>[url(n),home]))
+map.set(base,home);map.set(url('shelf.html'),room);map.set(url('room63.html'),room);map.set(url('room64.html'),room);map.set(url('room65.html'),room)
 const photos=list=>Array.from(new Set((JSON.stringify(list).match(/\/images\/[a-zA-Z0-9_.-]+\.(?:png|webp|avif|gif|jpe?g)/gi)||[]).map(p=>url('.'+p))))
 async function notify(count){
  for(const client of await self.clients.matchAll({type:'window',includeUncontrolled:true}))if(client.url.startsWith(base))client.postMessage({type:'library-cached',count})
@@ -46,9 +46,9 @@ self.addEventListener('activate',e=>e.waitUntil((async()=>{
  // Migrate it once, preserving section, folder and projection state. Don't interrupt articles.
  if(old.length)for(const tab of await self.clients.matchAll({type:'window'})){
   const u=new URL(tab.url)
-  if(![url('room63.html'),url('room64.html'),url('shelf.html')].includes(u.origin+u.pathname)||u.searchParams.has('id')||u.searchParams.has('new')||u.searchParams.has('edit'))continue
+  if(![url('room63.html'),url('room64.html'),url('room65.html'),url('shelf.html')].includes(u.origin+u.pathname)||u.searchParams.has('id')||u.searchParams.has('new')||u.searchParams.has('edit'))continue
   if(!['anime','movie','reading','manga','archive'].includes(u.searchParams.get('s')))continue
-  u.searchParams.set('v','room65')
+  u.searchParams.set('v','room66')
   tab.navigate(room+u.search+u.hash).catch(()=>{})
  }
 })()))
@@ -109,7 +109,7 @@ self.addEventListener('fetch',e=>{
  const file=map.get(key)||key
  if(!shell.includes(file)&&!file.startsWith(url('images/')))return
  const v=u.searchParams.get('v')
- if(v&&/^room\d+$/.test(v)&&Number(v.slice(4))>65)return
+ if(v&&/^room\d+$/.test(v)&&Number(v.slice(4))>66)return
  e.respondWith((async()=>{
   const cache=await caches.open(version)
   const hit=await cache.match(file)

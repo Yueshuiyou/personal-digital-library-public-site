@@ -1,5 +1,5 @@
 const q=new URLSearchParams(location.search),key=q.get('s'),id=q.get('id'),title=new Map(Object.entries({anime:'动画演出',movie:'电影',manga:'漫画',archive:'作画',reading:'个人随笔',cellar:'资料'})).get(key)
-const m=document.querySelector('main'),root='./room65.html?s='+key
+const m=document.querySelector('main'),root='./room66.html?s='+key
 
 async function init(){
  if(!title)throw Error('分区不存在')
