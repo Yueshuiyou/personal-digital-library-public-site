@@ -56,7 +56,7 @@ let fresh,checked=0,background
 function refresh(cache){
  if(fresh)return fresh
  fresh=(async()=>{
-  const res=await fetch(index,{credentials:'omit',cache:'no-cache',signal:AbortSignal.timeout(8000)})
+  const res=await fetch(index+'?catalog='+Math.floor(Date.now()/10000),{credentials:'omit',cache:'no-store',signal:AbortSignal.timeout(8000)})
   if(!res.ok){
    if([403,404,410].includes(res.status))await cache.delete(index)
    throw Error('文章暂不可用')
@@ -98,10 +98,14 @@ self.addEventListener('fetch',e=>{
  if(key===index){
   const task=(async()=>{
    const cache=await caches.open(version),saved=await cache.match(index)
-   const update=!saved||Date.now()-checked>15000?refresh(cache):Promise.resolve()
-   if(saved)return {res:saved,update}
-   await update
-   return {res:await cache.match(index),update}
+   if(saved&&Date.now()-checked<3000)return {res:saved}
+   const update=refresh(cache)
+   if(!saved)await update
+   return {update,res:(async()=>{
+    // Prefer the new catalog. A slow or disconnected network cannot block reading.
+    if(saved)await Promise.race([update.catch(()=>{}),new Promise(done=>setTimeout(done,2200))])
+    return await cache.match(index)||Response.error()
+   })()}
   })()
   e.respondWith(task.then(x=>x.res||Response.error()).catch(()=>Response.error()))
   e.waitUntil(task.then(x=>x.update).catch(()=>{}));return
